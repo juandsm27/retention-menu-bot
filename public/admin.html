@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel del restaurante</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/admin.css">
+</head>
+<body class="admin">
+  <div id="auth" class="auth hidden">
+    <form class="card" id="login-form">
+      <h1>Ingreso del dueño</h1>
+      <p class="muted">Administra tu carta, tus ofertas y tus clientes.</p>
+      <label>Nombre web del restaurante<input name="slug" placeholder="bella-casa" autocomplete="username" required></label>
+      <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
+      <div class="error" id="login-error"></div>
+      <button class="btn primary block">Entrar</button>
+      <a class="link small" href="/setup">Crear un restaurante nuevo</a>
+    </form>
+    <form class="card hidden" id="setup-form">
+      <h1>Crea tu restaurante</h1>
+      <p class="muted">Toma un minuto. Puedes cambiar todo después.</p>
+      <label>Nombre del restaurante<input name="name" required placeholder="Bella Casa"></label>
+      <label>Nombre web <span class="muted">(el enlace de tu carta: /r/<b id="slug-preview">bella-casa</b>)</span><input name="slug" placeholder="bella-casa"></label>
+      <label>Contraseña del dueño <span class="muted">(8 caracteres o más)</span><input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
+      <label id="setup-key-wrap" class="hidden">Clave de configuración <span class="muted">(la SETUP_KEY de tu servidor)</span><input name="setupKey" type="password"></label>
+      <div class="label">¿Cómo quieres empezar tu carta?</div>
+      <label class="check"><input type="radio" name="menuStart" value="empty" checked> <span><b>Carta vacía</b>: la armo yo, plato por plato o pegando una hoja de cálculo.</span></label>
+      <label class="check"><input type="radio" name="menuStart" value="sample"> <span><b>Carta de ejemplo</b>: para probar el bot ya; luego la edito o la borro.</span></label>
+      <div class="error" id="setup-error"></div>
+      <button class="btn primary block">Crear restaurante</button>
+      <a class="link small" href="/admin">Ya tengo uno, entrar</a>
+    </form>
+  </div>
+
+  <div id="shell" class="shell hidden">
+    <aside>
+      <div class="side-brand" id="side-name"></div>
+      <nav id="tabs">
+        <button data-tab="dashboard">Resumen</button>
+        <button data-tab="orders" id="tab-orders">Pedidos <span class="badge hidden" id="badge-orders"></span></button>
+        <button data-tab="redeem">Canjear un código</button>
+        <button data-tab="menu">Carta</button>
+        <button data-tab="settings">Ofertas y ajustes</button>
+        <button data-tab="messages">Mensajes <span class="badge hidden" id="badge-msgs"></span></button>
+        <button data-tab="customers">Clientes</button>
+        <button data-tab="feedback">Opiniones</button>
+        <button data-tab="qr">Códigos QR</button>
+      </nav>
+      <div class="side-foot">
+        <a class="link small" id="guest-link" target="_blank">Abrir la carta del cliente ↗</a>
+        <button class="link small" id="logout">Cerrar sesión</button>
+      </div>
+    </aside>
+    <section id="content"></section>
+  </div>
+  <div class="toast hidden" id="toast"></div>
+  <script src="/static/theme.js"></script>
+  <script src="/static/admin.js"></script>
+</body>
+</html>

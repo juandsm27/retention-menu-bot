@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Carta</title>
+  <meta name="theme-color" content="#0d0b14">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="guest">
+  <div id="app">
+    <div class="view" id="v-loading">
+      <div class="center-col">
+        <img class="logo logo-lg hidden" data-logo alt="">
+        <div class="brand-name" data-bind="name"></div>
+        <div class="loader"><div></div></div>
+        <div class="muted small">Cargando la carta…</div>
+      </div>
+    </div>
+
+    <!-- Oferta de bienvenida -->
+    <div class="view hidden" id="v-offer">
+      <div class="card offer-card">
+        <img class="logo logo-lg hidden" data-logo alt="">
+        <div class="gift">🎁</div>
+        <div class="eyebrow" id="offer-eyebrow"></div>
+        <div class="offer-q" id="offer-q"></div>
+        <div class="offer-title" id="offer-title"></div>
+        <p class="muted" id="offer-desc"></p>
+        <button class="btn primary block" id="offer-yes">Sí, lo quiero</button>
+        <button class="btn ghost block" id="offer-no">No, gracias, ver la carta</button>
+      </div>
+    </div>
+
+    <!-- Registro -->
+    <div class="view hidden" id="v-signup">
+      <form class="card form" id="signup-form" novalidate>
+        <h1>Reclama tu regalo</h1>
+        <p class="muted">Cuéntanos un poco de ti.</p>
+        <label>Nombre<input name="name" autocomplete="name" required maxlength="80"></label>
+        <label>Celular<input name="phone" type="tel" autocomplete="tel" required placeholder="+57 300 123 4567"></label>
+        <label id="f-email">Correo <span class="muted">(opcional)</span><input name="email" type="email" autocomplete="email"></label>
+        <div id="f-bday">
+          <div class="label">Cumpleaños <span class="muted">(para tu regalo de cumpleaños)</span></div>
+          <div class="row2">
+            <select name="bday" aria-label="Día de cumpleaños"><option value="">Día</option></select>
+            <select name="bmonth" aria-label="Mes de cumpleaños"><option value="">Mes</option></select>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" name="optIn" checked> Envíenme mis premios, el regalo de cumpleaños y recordatorios. Puedo responder SALIR cuando quiera.</label>
+        <div class="error" id="signup-error"></div>
+        <button class="btn primary block" type="submit">Quiero mi regalo</button>
+        <button class="btn ghost block" type="button" id="signup-skip">Omitir</button>
+      </form>
+    </div>
+
+    <!-- Regalo -->
+    <div class="view hidden" id="v-reward">
+      <div class="center-col">
+        <div class="muted">Tu regalo está listo</div>
+        <div class="card reward-card">
+          <div class="ring"></div>
+          <div class="reward-title" id="rw-title"></div>
+          <div class="muted small" id="rw-for"></div>
+          <div class="dash"></div>
+          <div class="eyebrow">Tu código único</div>
+          <div class="code" id="rw-code"></div>
+        </div>
+        <div class="valid"><span id="rw-days"></span><span>días de<br>validez</span></div>
+        <p class="muted small center">Muéstrale este código a tu mesero. También lo encuentras en “Mis premios”.</p>
+        <button class="btn primary block" id="rw-continue">Ver la carta</button>
+      </div>
+    </div>
+
+    <!-- Principal: carta + chat -->
+    <div class="view hidden" id="v-main">
+      <header class="topbar">
+        <div class="brand-row">
+          <img class="logo logo-sm hidden" data-logo alt="">
+          <div>
+            <div class="brand-name" data-bind="name" data-name-with-logo></div>
+            <div class="muted small" id="open-state"></div>
+          </div>
+        </div>
+        <button class="pill" id="btn-rewards">★ Mis premios</button>
+      </header>
+      <div class="closed-banner hidden" id="closed-banner">Ahora estamos cerrados. Igual puedes mirar la carta.</div>
+      <main id="scroller">
+        <section id="menu-pane">
+          <h2 class="pane-title">Nuestra carta</h2>
+          <p class="muted small" data-bind="tagline"></p>
+          <nav class="cats" id="cat-nav"></nav>
+          <div id="menu-list"></div>
+          <div class="menu-foot" id="menu-foot">
+            <p class="muted small" id="order-hint"></p>
+            <button class="btn block hidden" id="btn-rate-menu">★ Califica tu visita</button>
+          </div>
+        </section>
+        <section id="chat-pane" class="hidden">
+          <button class="link" id="back-to-menu">← Volver a la carta</button>
+          <div id="chat-log"></div>
+        </section>
+      </main>
+      <div class="bottom">
+        <div class="cartbar hidden" id="cartbar">
+          <div><div class="small muted" id="cart-count"></div><div class="cart-total" id="cart-total"></div></div>
+          <button class="btn primary" id="btn-review-order">Ver pedido</button>
+        </div>
+        <form class="ask" id="ask-form">
+          <span class="spark">✦</span>
+          <input id="ask-input" placeholder="Pregunta sobre la carta…" autocomplete="off" maxlength="500">
+          <button class="send" aria-label="Enviar">↑</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Hojas -->
+    <div class="sheet hidden" id="sheet-order">
+      <div class="sheet-body">
+        <div class="sheet-head"><h2>Tu pedido</h2><button class="x" data-close>✕</button></div>
+        <div id="order-lines"></div>
+        <div class="total-row"><span>Total</span><strong id="order-total"></strong></div>
+        <label id="f-table">Número de mesa<input id="order-table" inputmode="numeric" maxlength="20"></label>
+        <label>Nota para la cocina <span class="muted">(opcional)</span><input id="order-note" maxlength="300"></label>
+        <div class="error" id="order-error"></div>
+        <button class="btn primary block" id="btn-place">Hacer pedido</button>
+      </div>
+    </div>
+
+    <div class="sheet hidden" id="sheet-placed">
+      <div class="sheet-body center">
+        <div class="big-check">✓</div>
+        <h2 id="placed-title">Pedido enviado a la cocina</h2>
+        <p class="muted" id="placed-sub"></p>
+        <button class="btn primary block" id="btn-rate">Califica tu visita</button>
+        <button class="btn ghost block" data-close>Volver a la carta</button>
+      </div>
+    </div>
+
+    <div class="sheet hidden" id="sheet-feedback">
+      <div class="sheet-body center">
+        <div class="sheet-head"><span></span><button class="x" data-close>✕</button></div>
+        <div id="fb-step1">
+          <p class="muted">Gracias por visitarnos<span id="fb-name"></span></p>
+          <h2>¿Cómo estuvo tu experiencia?</h2>
+          <div class="stars" id="stars"></div>
+          <textarea id="fb-comment" rows="3" placeholder="¿Algo que quieras contarnos? (opcional)" maxlength="1000"></textarea>
+          <button class="btn primary block" id="btn-fb-send" disabled>Enviar</button>
+        </div>
+        <div id="fb-step2" class="hidden">
+          <h2 id="fb-thanks"></h2>
+          <p class="muted" id="fb-text"></p>
+          <a class="btn primary block hidden" id="btn-google" target="_blank" rel="noopener">Escribir una reseña en Google</a>
+          <div class="card refer hidden" id="fb-refer"></div>
+          <button class="btn ghost block" data-close>Listo</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet hidden" id="sheet-rewards">
+      <div class="sheet-body">
+        <div class="sheet-head"><h2>Mis premios</h2><button class="x" data-close>✕</button></div>
+        <div id="rewards-body"></div>
+      </div>
+    </div>
+    <div class="toast hidden" id="toast"></div>
+  </div>
+  <script src="/static/theme.js"></script>
+  <script src="/static/menu.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+# One-click deploy on Render: https://render.com/deploy?repo=https://github.com/juandsm27/retention-menu-bot
+# The database is a JSON file, so it lives on a persistent disk (needs a paid instance, "starter").
+services:
+  - type: web
+    name: retention-menu-bot
+    runtime: node
+    plan: starter
+    region: oregon
+    buildCommand: npm ci --omit=dev
+    startCommand: node src/server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATA_FILE
+        value: /var/data/db.json
+      - key: PUBLIC_URL
+        sync: false   # e.g. https://retention-menu-bot.onrender.com or your own domain
+      - key: SETUP_KEY
+        generateValue: true
+      - key: MESSAGING_PROVIDER
+        value: manual
+      - key: ANTHROPIC_API_KEY
+        sync: false   # optional: leave empty to use the free built-in assistant
+      - key: CLAUDE_MODEL
+        value: claude-opus-5-5
+      - key: CLAUDE_EFFORT
+        value: low
+      - key: AUTOMATION_INTERVAL_MIN
+        value: "15"
