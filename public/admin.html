@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Restaurant admin</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/admin.css">
+</head>
+<body class="admin">
+  <div id="auth" class="auth hidden">
+    <form class="card" id="login-form">
+      <h1>Owner login</h1>
+      <p class="muted">Manage your menu, offers and guests.</p>
+      <label>Restaurant web name<input name="slug" placeholder="bella-casa" autocomplete="username" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <div class="error" id="login-error"></div>
+      <button class="btn primary block">Log in</button>
+      <a class="link small" href="/setup">Set up a new restaurant</a>
+    </form>
+    <form class="card hidden" id="setup-form">
+      <h1>Set up your restaurant</h1>
+      <p class="muted">Takes a minute. You can change everything later.</p>
+      <label>Restaurant name<input name="name" required placeholder="Bella Casa"></label>
+      <label>Web name <span class="muted">(your menu link: /r/<b id="slug-preview">bella-casa</b>)</span><input name="slug" placeholder="bella-casa"></label>
+      <label>Owner password <span class="muted">(8+ characters)</span><input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
+      <label id="setup-key-wrap" class="hidden">Setup key <span class="muted">(from your server's SETUP_KEY)</span><input name="setupKey" type="password"></label>
+      <label class="check"><input type="checkbox" name="sampleMenu" checked> Start with a sample menu I can edit</label>
+      <div class="error" id="setup-error"></div>
+      <button class="btn primary block">Create restaurant</button>
+      <a class="link small" href="/admin">I already have one, log in</a>
+    </form>
+  </div>
+
+  <div id="shell" class="shell hidden">
+    <aside>
+      <div class="side-brand" id="side-name"></div>
+      <nav id="tabs">
+        <button data-tab="dashboard">Dashboard</button>
+        <button data-tab="orders">Orders <span class="badge hidden" id="badge-orders"></span></button>
+        <button data-tab="redeem">Redeem a code</button>
+        <button data-tab="menu">Menu</button>
+        <button data-tab="settings">Offers & settings</button>
+        <button data-tab="messages">Messages <span class="badge hidden" id="badge-msgs"></span></button>
+        <button data-tab="customers">Guests</button>
+        <button data-tab="feedback">Feedback</button>
+        <button data-tab="qr">QR codes</button>
+      </nav>
+      <div class="side-foot">
+        <a class="link small" id="guest-link" target="_blank">Open guest menu ↗</a>
+        <button class="link small" id="logout">Log out</button>
+      </div>
+    </aside>
+    <section id="content"></section>
+  </div>
+  <div class="toast hidden" id="toast"></div>
+  <script src="/static/admin.js"></script>
+</body>
+</html>

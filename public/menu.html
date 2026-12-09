@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Menu</title>
+  <meta name="theme-color" content="#0d0b14">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="guest">
+  <div id="app">
+    <div class="view" id="v-loading">
+      <div class="center-col">
+        <div class="brand-name" data-bind="name"></div>
+        <div class="loader"><div></div></div>
+        <div class="muted small">Loading menu…</div>
+      </div>
+    </div>
+
+    <!-- Welcome offer -->
+    <div class="view hidden" id="v-offer">
+      <div class="card offer-card">
+        <div class="gift">🎁</div>
+        <div class="eyebrow" id="offer-eyebrow"></div>
+        <div class="offer-q" id="offer-q"></div>
+        <div class="offer-title" id="offer-title"></div>
+        <p class="muted" id="offer-desc"></p>
+        <button class="btn primary block" id="offer-yes">Yes, claim it</button>
+        <button class="btn ghost block" id="offer-no">No thanks, show the menu</button>
+      </div>
+    </div>
+
+    <!-- Sign-up -->
+    <div class="view hidden" id="v-signup">
+      <form class="card form" id="signup-form" novalidate>
+        <h1>Claim your reward</h1>
+        <p class="muted">Tell us a little about you.</p>
+        <label>Name<input name="name" autocomplete="name" required maxlength="80"></label>
+        <label>Phone<input name="phone" type="tel" autocomplete="tel" required placeholder="+1 555 014 2290"></label>
+        <label id="f-email">Email <span class="muted">(optional)</span><input name="email" type="email" autocomplete="email"></label>
+        <div id="f-bday">
+          <div class="label">Birthday <span class="muted">(for a birthday gift)</span></div>
+          <div class="row2">
+            <select name="bmonth" aria-label="Birthday month"><option value="">Month</option></select>
+            <select name="bday" aria-label="Birthday day"><option value="">Day</option></select>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" name="optIn" checked> Text me my rewards, birthday gift and reminders. Reply STOP anytime.</label>
+        <div class="error" id="signup-error"></div>
+        <button class="btn primary block" type="submit">Get my reward</button>
+        <button class="btn ghost block" type="button" id="signup-skip">Skip</button>
+      </form>
+    </div>
+
+    <!-- Reward -->
+    <div class="view hidden" id="v-reward">
+      <div class="center-col">
+        <div class="muted">Your reward is ready</div>
+        <div class="card reward-card">
+          <div class="ring"></div>
+          <div class="reward-title" id="rw-title"></div>
+          <div class="muted small" id="rw-for"></div>
+          <div class="dash"></div>
+          <div class="eyebrow">Your unique code</div>
+          <div class="code" id="rw-code"></div>
+        </div>
+        <div class="valid"><span id="rw-days"></span><span>valid<br>days</span></div>
+        <p class="muted small center">Show this code to your server. You'll also find it under “My rewards”.</p>
+        <button class="btn primary block" id="rw-continue">Show me the menu</button>
+      </div>
+    </div>
+
+    <!-- Main: menu + chat -->
+    <div class="view hidden" id="v-main">
+      <header class="topbar">
+        <div>
+          <div class="brand-name" data-bind="name"></div>
+          <div class="muted small" id="open-state"></div>
+        </div>
+        <button class="pill" id="btn-rewards">★ My rewards</button>
+      </header>
+      <div class="closed-banner hidden" id="closed-banner">We're closed right now. You can still browse the menu.</div>
+      <main id="scroller">
+        <section id="menu-pane">
+          <h2 class="pane-title">Our Menu</h2>
+          <p class="muted small" data-bind="tagline"></p>
+          <nav class="cats" id="cat-nav"></nav>
+          <div id="menu-list"></div>
+        </section>
+        <section id="chat-pane" class="hidden">
+          <button class="link" id="back-to-menu">← Back to menu</button>
+          <div id="chat-log"></div>
+        </section>
+      </main>
+      <div class="bottom">
+        <div class="cartbar hidden" id="cartbar">
+          <div><div class="small muted" id="cart-count"></div><div class="cart-total" id="cart-total"></div></div>
+          <button class="btn primary" id="btn-review-order">Review order</button>
+        </div>
+        <form class="ask" id="ask-form">
+          <span class="spark">✦</span>
+          <input id="ask-input" placeholder="Ask about the menu…" autocomplete="off" maxlength="500">
+          <button class="send" aria-label="Send">↑</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Sheets -->
+    <div class="sheet hidden" id="sheet-order">
+      <div class="sheet-body">
+        <div class="sheet-head"><h2>Your order</h2><button class="x" data-close>✕</button></div>
+        <div id="order-lines"></div>
+        <div class="total-row"><span>Total</span><strong id="order-total"></strong></div>
+        <label id="f-table">Table number<input id="order-table" inputmode="numeric" maxlength="20"></label>
+        <label>Note for the kitchen <span class="muted">(optional)</span><input id="order-note" maxlength="300"></label>
+        <div class="error" id="order-error"></div>
+        <button class="btn primary block" id="btn-place">Place order</button>
+      </div>
+    </div>
+
+    <div class="sheet hidden" id="sheet-placed">
+      <div class="sheet-body center">
+        <div class="big-check">✓</div>
+        <h2 id="placed-title">Order sent to the kitchen</h2>
+        <p class="muted" id="placed-sub"></p>
+        <button class="btn primary block" id="btn-rate">Rate your visit</button>
+        <button class="btn ghost block" data-close>Back to menu</button>
+      </div>
+    </div>
+
+    <div class="sheet hidden" id="sheet-feedback">
+      <div class="sheet-body center">
+        <div class="sheet-head"><span></span><button class="x" data-close>✕</button></div>
+        <div id="fb-step1">
+          <p class="muted">Thanks for dining<span id="fb-name"></span></p>
+          <h2>How was your experience?</h2>
+          <div class="stars" id="stars"></div>
+          <textarea id="fb-comment" rows="3" placeholder="Anything you'd like to tell us? (optional)" maxlength="1000"></textarea>
+          <button class="btn primary block" id="btn-fb-send" disabled>Send</button>
+        </div>
+        <div id="fb-step2" class="hidden">
+          <h2 id="fb-thanks"></h2>
+          <p class="muted" id="fb-text"></p>
+          <a class="btn primary block hidden" id="btn-google" target="_blank" rel="noopener">Post a review on Google</a>
+          <div class="card refer hidden" id="fb-refer"></div>
+          <button class="btn ghost block" data-close>Done</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet hidden" id="sheet-rewards">
+      <div class="sheet-body">
+        <div class="sheet-head"><h2>My rewards</h2><button class="x" data-close>✕</button></div>
+        <div id="rewards-body"></div>
+      </div>
+    </div>
+    <div class="toast hidden" id="toast"></div>
+  </div>
+  <script src="/static/menu.js"></script>
+</body>
+</html>

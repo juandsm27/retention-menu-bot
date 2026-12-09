@@ -1,0 +1,27 @@
+{
+  "name": "retention-menu-bot",
+  "version": "0.1.0",
+  "description": "QR-code menu bot for restaurants: welcome offer, AI chat menu, ordering, reviews, birthday and reward reminders, loyalty points and referrals.",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --env-file-if-exists=.env --watch src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "express": "^4.22.3",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "buffer": "^6.0.3",
+    "esbuild": "^0.25.12",
+    "qrcode-generator": "^1.4.4"
+  }
+}
