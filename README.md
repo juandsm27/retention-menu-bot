@@ -6,8 +6,9 @@ A QR-code menu for any restaurant that turns one scan into a returning guest. Th
 
 | Version | What it is | Code | Demo |
 |---|---|---|---|
-| v3 (current, `main`) | v2 + guests complete the order and send it to the restaurant's WhatsApp | tag/branch `v3` | https://juandsm27.github.io/retention-menu-bot/ |
-| v2 (2026-12-08) | Spanish, ordering off by default, logo and colors | tag/branch `v2` | https://juandsm27.github.io/retention-menu-bot/v2/ |
+| v3 (current, `main`) | v2 + guests complete the order and send it to the restaurant's WhatsApp | branch `v3` | https://juandsm27.github.io/retention-menu-bot/ |
+| v2 (2026-12-08) | Spanish, ordering off by default, logo and colors | branch `v2` | https://juandsm27.github.io/retention-menu-bot/v2/ |
+| v1 (2026-12-03) | First build, in English | branch `v1` | https://juandsm27.github.io/retention-menu-bot/v1/ |
 
 ## Live demo and deploy
 
