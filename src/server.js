@@ -145,14 +145,14 @@ function createApp() {
     const order = {
       id: U.newId('ord'), number: db.orders.filter(o => o.restaurantId === r.id).length + 1,
       restaurantId: r.id, customerId: req.customer ? req.customer.id : null,
-      customerName: req.customer ? req.customer.name : 'Invitado',
+      customerName: req.customer ? req.customer.name : (String(req.body.name || '').trim().slice(0, 60) || 'Invitado'),
       table: String(req.body.table || '').slice(0, 20), note: String(req.body.note || '').slice(0, 300),
       items: lines, total, status: 'new', createdAt: new Date().toISOString(),
     };
     db.orders.push(order);
     if (req.customer) req.customer.lastVisitAt = order.createdAt;
     store.save();
-    res.json({ order: { id: order.id, number: order.number, total, items: lines } });
+    res.json({ order: { id: order.id, number: order.number, total, items: lines, customerName: order.customerName, table: order.table, note: order.note } });
   });
 
   app.post('/api/r/:slug/feedback', rateLimit(5, 60000), restaurantParam, (req, res) => {
@@ -266,6 +266,8 @@ function createApp() {
     if (!hex.test(merged.backgroundColor)) return bad(res, 'El color de fondo debe ser un color como #0d0b14');
     if (!['moderna', 'clasica', 'redondeada'].includes(merged.fontStyle)) merged.fontStyle = 'moderna';
     if (merged.logoUrl && !/^https:\/\//i.test(merged.logoUrl) && !/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(merged.logoUrl)) return bad(res, 'El logo debe ser una imagen subida o un enlace que empiece con https://');
+    merged.ordering.whatsapp = merged.ordering.whatsapp.replace(/\D/g, '');
+    if (merged.ordering.whatsapp && (merged.ordering.whatsapp.length < 8 || merged.ordering.whatsapp.length > 15)) return bad(res, 'El número de WhatsApp debe incluir el indicativo del país, p. ej. +57 300 123 4567');
     if (merged.logoUrl.length > 400000) return bad(res, 'El logo es muy pesado. Usa una imagen más pequeña.');
     req.restaurant.settings = merged;
     store.save();

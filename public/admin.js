@@ -335,6 +335,7 @@
       return el('label', {}, label, opts.help ? el('span', { class: 'muted' }, ` ${opts.help}`) : null, input);
     };
     const section = (title, help, ...kids) => el('div', { class: 'section' }, el('h2', {}, title), help ? el('p', { class: 'help' }, help) : null, ...kids);
+    if (s.ordering.whatsapp == null) s.ordering.whatsapp = '';
     // Restaurantes creados antes de que existiera la sección de marca.
     for (const [k, v] of Object.entries({ brandColor: '#8b5cf6', accentColor: '', backgroundColor: '#0d0b14', fontStyle: 'moderna', logoUrl: '', showNameWithLogo: true })) if (s[k] == null) s[k] = v;
 
@@ -442,7 +443,8 @@
       section('Pedidos desde la mesa', 'Apagado: los clientes ven la carta y le preguntan al asistente, pero le piden al mesero. Encendido: también pueden enviar el pedido desde el celular y te llega en la pestaña Pedidos.',
         field('ordering.enabled', 'Los clientes pueden hacer pedidos desde el celular'),
         field('ordering.allowWhenClosed', 'Aceptar pedidos fuera del horario'),
-        field('ordering.askTableNumber', 'Pedir el número de mesa')),
+        field('ordering.askTableNumber', 'Pedir el número de mesa'),
+        field('ordering.whatsapp', 'WhatsApp que recibe los pedidos', { placeholder: '+57 300 123 4567', type: 'tel', help: '(opcional: con el indicativo del país. Si lo pones, el cliente envía el pedido completo a este WhatsApp)' })),
       section('Oferta de bienvenida', 'Se muestra antes de la carta a los clientes nuevos, a cambio de sus datos.',
         field('welcomeOffer.enabled', 'Mostrar la oferta de bienvenida'),
         el('div', { class: 'grid2' }, field('welcomeOffer.headline', 'Frase pequeña de arriba'), field('welcomeOffer.title', 'El regalo'),

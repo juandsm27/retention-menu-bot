@@ -2,6 +2,13 @@
 
 A QR-code menu for any restaurant that turns one scan into a returning guest. The whole app (guest page, admin panel, messages, assistant) is in Spanish. The owner sets everything up in an admin panel: menu, prices, hours, offers, rewards and message texts. No code changes per restaurant.
 
+## Versions
+
+| Version | What it is | Code | Demo |
+|---|---|---|---|
+| v3 (current, `main`) | v2 + guests complete the order and send it to the restaurant's WhatsApp | tag/branch `v3` | https://juandsm27.github.io/retention-menu-bot/ |
+| v2 (2026-12-08) | Spanish, ordering off by default, logo and colors | tag/branch `v2` | https://juandsm27.github.io/retention-menu-bot/v2/ |
+
 ## Live demo and deploy
 
 - **Demo for clients (no server needed):** https://juandsm27.github.io/retention-menu-bot/ — runs the real app in the browser with the sample restaurant "Bella Casa" (owner login `bella-casa` / `demo1234`). Data stays in the visitor's browser. It is `docs/index.html`, a copy of `demo/dist/demo.html`; after code changes run `node demo/build.js` and copy the result to `docs/index.html`.
@@ -14,7 +21,7 @@ A QR-code menu for any restaurant that turns one scan into a returning guest. Th
 3. **Sign-up**: name, phone, email, birthday, and consent to texts.
 4. **Unique reward code** (e.g. `MJ-7K2Q`) valid for N days.
 5. **Menu assistant**: guests ask "Is the chicken gluten-free?" and get an answer plus the matching dishes.
-6. **Order from the table** (off by default) → when the owner turns it on under Ofertas y ajustes → Pedidos desde la mesa, guests get add buttons and orders show up in the staff Orders screen. When it is off, the menu is view-and-ask only and shows "Para pedir, llama a tu mesero".
+6. **Order from the table** (off by default) → when the owner turns it on under Ofertas y ajustes → Pedidos desde la mesa, guests add dishes with +, review the order (name, table, note) and confirm it. It shows up in the staff Orders screen. If the owner also fills in **WhatsApp que recibe los pedidos**, the last step is a green "Enviar pedido por WhatsApp" button that opens WhatsApp with the full order already written (order number, guest name, table, each dish with quantity and price, note, total). When ordering is off, the menu is view-and-ask only and shows "Para pedir, llama a tu mesero".
 7. **Rate the visit** → everyone is offered your Google review link; low ratings also go privately to the manager.
 8. **Bring a friend**: share link; the friend and the guest both get a reward.
 9. **My rewards**: points, progress bar, active codes.

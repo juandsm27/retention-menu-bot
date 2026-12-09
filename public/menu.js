@@ -210,19 +210,37 @@
   $('#btn-review-order').onclick = () => {
     $('#f-table').classList.toggle('hidden', !data.settings.ordering.askTableNumber);
     $('#order-table').value = $('#order-table').value || table;
+    const wa = !!data.settings.ordering.whatsapp;
+    $('#f-name').classList.toggle('hidden', !wa || !!data.customer);
+    $('#btn-place').textContent = wa ? 'Confirmar pedido' : 'Hacer pedido';
     $('#order-error').textContent = '';
     openSheet('#sheet-order');
   };
+  // Texto del pedido para WhatsApp, con todo el detalle.
+  function orderText(o) {
+    const out = [`*Pedido #${o.number} - ${data.settings.name}*`];
+    if (o.customerName && o.customerName !== 'Invitado') out.push(`Cliente: ${o.customerName}`);
+    if (o.table) out.push(`Mesa: ${o.table}`);
+    out.push('');
+    for (const l of o.items) out.push(`- ${l.qty} x ${l.name}: ${money(l.price * l.qty)}`);
+    if (o.note) out.push('', `Nota: ${o.note}`);
+    out.push('', `*Total: ${money(o.total)}*`);
+    return out.join('\n');
+  }
   $('#btn-place').onclick = async () => {
     const btn = $('#btn-place'); btn.disabled = true; $('#order-error').textContent = '';
     try {
-      const res = await api('/orders', { method: 'POST', body: { items: cart, table: $('#order-table').value, note: $('#order-note').value } });
+      const res = await api('/orders', { method: 'POST', body: { items: cart, table: $('#order-table').value, note: $('#order-note').value, name: $('#order-name').value } });
       lastOrder = res.order;
       cart = []; saveCart(); $('#order-note').value = '';
       closeSheets();
-      $('#placed-title').textContent = `Pedido #${res.order.number} enviado a la cocina`;
+      const waNum = data.settings.ordering.whatsapp;
+      $('#btn-wa').classList.toggle('hidden', !waNum);
+      $('#btn-rate').classList.toggle('primary', !waNum);
+      if (waNum) $('#btn-wa').href = `https://wa.me/${waNum}?text=${encodeURIComponent(orderText(res.order))}`;
+      $('#placed-title').textContent = waNum ? `Pedido #${res.order.number} listo` : `Pedido #${res.order.number} enviado a la cocina`;
       const L = data.settings.loyalty;
-      $('#placed-sub').textContent = data.customer && L.enabled
+      $('#placed-sub').textContent = waNum ? 'Último paso: envíalo por WhatsApp para que el restaurante lo reciba.' : data.customer && L.enabled
         ? `Ganarás unos ${Math.floor(res.order.total * L.pointsPerUnit)} puntos cuando pagues.`
         : (L.enabled ? 'Únete a nuestros premios para ganar puntos en cada visita.' : '¡Buen provecho!');
       openSheet('#sheet-placed');

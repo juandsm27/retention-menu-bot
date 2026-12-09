@@ -120,6 +120,7 @@
         <div class="sheet-head"><h2>Tu pedido</h2><button class="x" data-close>✕</button></div>
         <div id="order-lines"></div>
         <div class="total-row"><span>Total</span><strong id="order-total"></strong></div>
+        <label id="f-name" class="hidden">Tu nombre<input id="order-name" maxlength="60" autocomplete="name"></label>
         <label id="f-table">Número de mesa<input id="order-table" inputmode="numeric" maxlength="20"></label>
         <label>Nota para la cocina <span class="muted">(opcional)</span><input id="order-note" maxlength="300"></label>
         <div class="error" id="order-error"></div>
@@ -132,6 +133,7 @@
         <div class="big-check">✓</div>
         <h2 id="placed-title">Pedido enviado a la cocina</h2>
         <p class="muted" id="placed-sub"></p>
+        <a class="btn whatsapp block hidden" id="btn-wa" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a>
         <button class="btn primary block" id="btn-rate">Califica tu visita</button>
         <button class="btn ghost block" data-close>Volver a la carta</button>
       </div>

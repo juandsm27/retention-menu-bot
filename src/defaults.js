@@ -31,7 +31,9 @@ function defaultSettings(name) {
     hours: defaultHours(),
     // Pedidos desde la mesa: apagados por defecto. Así los clientes ven la carta y le preguntan
     // al asistente, pero el pedido se lo hacen al mesero.
-    ordering: { enabled: false, allowWhenClosed: false, askTableNumber: true },
+    // whatsapp: número que recibe los pedidos (solo dígitos con indicativo, p. ej. 573001234567).
+    // Si está, el cliente confirma el pedido y lo envía por WhatsApp con el detalle completo.
+    ordering: { enabled: false, allowWhenClosed: false, askTableNumber: true, whatsapp: '' },
     welcomeOffer: {
       enabled: true,
       headline: 'Un regalo antes de pedir',

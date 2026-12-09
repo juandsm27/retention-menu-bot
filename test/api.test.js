@@ -64,6 +64,21 @@ test('full guest journey', async () => {
 
   // Order
   r = await call('POST', '/api/r/bella-casa/orders', { items: [{ id: chickenId, qty: 2 }], table: '7' }, { 'x-customer-token': token });
+
+  // WhatsApp number for orders: normalized to digits, bad numbers refused, guest name kept on the order
+  {
+    const m = (await call('GET', '/api/admin/me')).json;
+    m.settings.ordering.whatsapp = '12';
+    assert.equal((await call('PUT', '/api/admin/settings', m.settings)).status, 400);
+    m.settings.ordering.whatsapp = '+57 300 123 4567';
+    const w = await call('PUT', '/api/admin/settings', m.settings);
+    assert.equal(w.json.settings.ordering.whatsapp, '573001234567');
+    assert.equal((await call('GET', '/api/r/bella-casa')).json.settings.ordering.whatsapp, '573001234567');
+    const g = await call('POST', '/api/r/bella-casa/orders', { items: [{ id: chickenId, qty: 1 }], table: '3', note: 'sin cebolla', name: 'Laura' });
+    assert.equal(g.status, 200);
+    assert.equal(g.json.order.customerName, 'Laura');
+    assert.equal(g.json.order.note, 'sin cebolla');
+  }
   assert.equal(r.status, 200); assert.equal(r.json.order.total, 36);
   const orderId = r.json.order.id;
 
