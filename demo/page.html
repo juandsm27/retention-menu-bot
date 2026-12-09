@@ -90,13 +90,13 @@ button.b:hover{border-color:var(--brand)}
   const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* blocked */ } } };
 
   const app = RMB.createApp();
-  let jar = ls.get('rmb-demo-v3-cookie') || '';
+  let jar = ls.get('rmb-demo-v3b-cookie') || '';
   async function call(method, url, body, extra = {}) {
     const headers = { ...extra };
     if (jar) headers.cookie = jar;
     const r = await app.handle(method, url, { headers, body });
     const sc = r.headers && r.headers['set-cookie'];
-    if (sc) { jar = /Max-Age=0/.test(sc) ? '' : sc.split(';')[0]; ls.set('rmb-demo-v3-cookie', jar); }
+    if (sc) { jar = /Max-Age=0/.test(sc) ? '' : sc.split(';')[0]; ls.set('rmb-demo-v3b-cookie', jar); }
     return r;
   }
   const realFetch = window.fetch.bind(window);
@@ -118,7 +118,7 @@ button.b:hover{border-color:var(--brand)}
     await call('POST', '/api/setup', { name: 'Bella Casa', slug: 'bella-casa', password: 'demo1234', sampleMenu: true });
     const me = (await call('GET', '/api/admin/me')).body;
     Object.assign(me.settings, { address: 'Calle 85 #12-34, Bogotá', phone: '+57 300 555 0142', publicUrl: 'https://menu.bellacasa.example' });
-    Object.assign(me.settings.ordering, { enabled: true, allowWhenClosed: true, whatsapp: '573005550142' });
+    Object.assign(me.settings.ordering, { enabled: true, allowWhenClosed: true, askTableNumber: false, whatsapp: '584146853513' });
     me.settings.feedback.googleReviewUrl = 'https://support.google.com/business/answer/3474122';
     await call('PUT', '/api/admin/settings', me.settings);
     const soon = new Date(Date.now() + 5 * 86400000);

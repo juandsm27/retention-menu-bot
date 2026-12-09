@@ -1,5 +1,5 @@
 // Keeps the JSON "database file" in this browser's localStorage (memory if storage is blocked).
-const PREFIX = 'rmb-demo-v3-file:';
+const PREFIX = 'rmb-demo-v3b-file:';
 const mem = {};
 const read = p => { try { const v = localStorage.getItem(PREFIX + p); if (v != null) return v; } catch { /* blocked */ } return mem[p]; };
 const write = (p, d) => { mem[p] = d; try { localStorage.setItem(PREFIX + p, d); } catch { /* blocked */ } };

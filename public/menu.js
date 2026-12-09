@@ -220,7 +220,6 @@
   function orderText(o) {
     const out = [`*Pedido #${o.number} - ${data.settings.name}*`];
     if (o.customerName && o.customerName !== 'Invitado') out.push(`Cliente: ${o.customerName}`);
-    if (o.table) out.push(`Mesa: ${o.table}`);
     out.push('');
     for (const l of o.items) out.push(`- ${l.qty} x ${l.name}: ${money(l.price * l.qty)}`);
     if (o.note) out.push('', `Nota: ${o.note}`);
