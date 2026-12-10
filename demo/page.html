@@ -1,3 +1,7 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Retention Menu Bot demo</title>
 <meta name="claude:search" content="Demostración interactiva de un bot de carta digital para restaurantes, en español. A un lado, un celular de cliente con la carta, una oferta de bienvenida, premios por visitas y un asistente que responde preguntas sobre los platos. Al otro, el panel del dueño para editar la carta, ver clientes ajustar ofertas, el logo y los colores. Parecido a un menú QR con programa de fidelización.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -44,16 +48,34 @@ button.b:hover{border-color:var(--brand)}
   .tips{display:none}
 }
 @media (max-width:600px){.phone{border-width:6px;border-radius:30px}header{padding-top:14px}}
+/* Vistas separadas: solo el cliente (mode guest) o solo el dueño (mode owner) */
+.only-owner{display:none}
+body[data-mode=guest] .wrap{padding:0;max-width:none}
+body[data-mode=guest] header,body[data-mode=guest] .tips,body[data-mode=guest] .switch,body[data-mode=guest] .pane.o,body[data-mode=guest] .pane h2{display:none}
+body[data-mode=guest] .stage{display:block;height:100svh;padding:0}
+body[data-mode=guest] .pane.g{height:100%;width:min(100%,460px);margin:0 auto}
+body[data-mode=guest] .phone{border:0;border-radius:0;box-shadow:none}
+@media (min-width:700px){body[data-mode=guest] .stage{padding:24px 0}body[data-mode=guest] .phone{border:10px solid #1d1a26;border-radius:46px;box-shadow:0 0 0 1px #34304a,0 30px 80px -30px #8b5cf655}}
+body[data-mode=owner] .tips,body[data-mode=owner] .switch,body[data-mode=owner] .pane.g,body[data-mode=owner] .pane h2,body[data-mode=owner] .only-all{display:none}
+body[data-mode=owner] .only-owner{display:revert}
+body[data-mode=owner] header{align-items:center;padding-block:14px}
+body[data-mode=owner] h1{font-size:22px;margin:0}
+body[data-mode=owner] .stage{display:block;height:calc(100svh - 90px);min-height:560px}
+body[data-mode=owner] .pane.o{height:100%}
+a.b{font:inherit;font-size:14px;color:var(--ink);text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 16px;display:inline-flex;align-items:center;min-height:40px}
+a.b:hover{border-color:var(--brand)}
 </style>
 
 <div class="wrap">
   <header>
-    <div>
+    <div class="only-owner"><h1>Bella Casa · Panel del dueño</h1></div>
+    <div class="only-all">
       <h1>Bella Casa, demostración en vivo</h1>
       <p>El bot funcionando para un restaurante de ejemplo. Sé el cliente en el celular y mira cómo el registro, el código y los mensajes llegan al panel del dueño.</p>
     </div>
     <div class="side">
       <span class="login">Ingreso del dueño <b>bella-casa</b> / <b>demo1234</b></span>
+      <a class="b only-owner" href="../" target="_blank" rel="noopener">Abrir la carta del cliente ↗</a>
       <button class="b" id="reset" type="button">Reiniciar demo</button>
     </div>
   </header>
@@ -85,6 +107,8 @@ button.b:hover{border-color:var(--brand)}
 <script>/*BACKEND*/</script>
 <script>
 {
+  const MODE = /*MODE*/; // 'all' | 'guest' | 'owner'
+  document.body.dataset.mode = MODE;
   const GUEST_CSS = /*GUEST_CSS*/, ADMIN_CSS = /*ADMIN_CSS*/, GUEST_HTML = /*GUEST_HTML*/, ADMIN_HTML = /*ADMIN_HTML*/;
   const MENU_JS = /*MENU_JS*/, ADMIN_JS = /*ADMIN_JS*/;
   const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* blocked */ } } };
@@ -198,7 +222,7 @@ button.b:hover{border-color:var(--brand)}
     ownerRoot.innerHTML = `<style>${ADMIN_CSS}</style>${ADMIN_HTML}`;
     ownerRoot.addEventListener('click', e => {
       const a = e.target.closest && e.target.closest('a');
-      if (a && a.getAttribute('href') && a.getAttribute('href').includes('/r/bella-casa')) { e.preventDefault(); showPane('guest'); }
+      if (a && a.getAttribute('href') && a.getAttribute('href').includes('/r/bella-casa')) { e.preventDefault(); if (MODE === 'owner') window.open('../', '_blank'); else showPane('guest'); }
     }, true);
     new Function('ROOT', ADMIN_JS)(ownerRoot);
   }
@@ -214,11 +238,23 @@ button.b:hover{border-color:var(--brand)}
     location.reload();
   };
 
+  // La carta del cliente y el panel del dueño pueden estar abiertos en pestañas distintas:
+  // cuando una guarda los datos, la otra los recarga y se actualiza.
+  window.addEventListener('storage', e => {
+    if (!e.key || !e.key.startsWith('rmb-demo-v3b-file:') || e.key.endsWith('.tmp') || e.newValue == null) return;
+    try {
+      const cur = RMB.store.get(), fresh = JSON.parse(e.newValue);
+      for (const k of Object.keys(cur)) delete cur[k];
+      Object.assign(cur, fresh);
+      window.dispatchEvent(new Event('rmb-change'));
+    } catch { /* ignore partial writes */ }
+  });
+
   (async () => {
     if (!RMB.store.get().restaurants.length) await seed();
-    else if (!jar) await call('POST', '/api/admin/login', { slug: 'bella-casa', password: 'demo1234' });
-    mountGuest();
-    mountOwner();
-  })().catch(e => { document.getElementById('guest').textContent = `La demo no pudo iniciar: ${e.message}`; });
+    else if (!jar && MODE !== 'guest') await call('POST', '/api/admin/login', { slug: 'bella-casa', password: 'demo1234' });
+    if (MODE !== 'owner') mountGuest();
+    if (MODE !== 'guest') mountOwner();
+  })().catch(e => { (document.getElementById(MODE === 'owner' ? 'owner' : 'guest')).textContent = `La demo no pudo iniciar: ${e.message}`; });
 }
 </script>

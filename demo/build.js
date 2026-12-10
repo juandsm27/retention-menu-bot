@@ -84,7 +84,7 @@ aside { height: 100%; overflow: auto; position: static; }
     ["href: '/api/admin/qr.png'", "href: window.qrDataUrl('')"],
     ['img.src = `/api/admin/qr.png${q}`;', 'img.src = window.qrDataUrl(tableIn.value.trim());'],
     ['refreshBadges(); setInterval(refreshBadges, 20000);',
-      "refreshBadges(); setInterval(refreshBadges, 20000);\n    window.addEventListener('rmb-change', () => { refreshBadges(); if (['dashboard', 'messages', 'feedback', 'customers'].includes(current)) TABS[current]().catch(() => {}); });"],
+      "refreshBadges(); setInterval(refreshBadges, 20000);\n    window.addEventListener('rmb-change', () => { refreshBadges(); if (['dashboard', 'orders', 'messages', 'feedback', 'customers'].includes(current)) TABS[current]().catch(() => {}); });"],
   ], 'admin.js');
 
   const template = fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8');
@@ -97,8 +97,13 @@ aside { height: 100%; overflow: auto; position: static; }
     .replace('/*ADMIN_HTML*/', () => JSON.stringify(body(read('public/admin.html'))))
     .replace('/*MENU_JS*/', () => JSON.stringify(menuJs))
     .replace('/*ADMIN_JS*/', () => JSON.stringify(adminJs));
+  // Three pages from one template: both views together, only the guest menu, only the owner panel.
+  const pages = { 'demo.html': ['all', 'Retention Menu Bot demo'], 'guest.html': ['guest', 'Bella Casa · Carta'], 'admin.html': ['owner', 'Bella Casa · Panel del dueño'] };
   fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(__dirname, 'dist', 'demo.html'), out);
-  console.log(`demo/dist/demo.html ${(out.length / 1024).toFixed(0)} KB`);
+  for (const [file, [mode, title]] of Object.entries(pages)) {
+    const html = out.replace('/*MODE*/', JSON.stringify(mode)).replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+    fs.writeFileSync(path.join(__dirname, 'dist', file), html);
+    console.log(`demo/dist/${file} ${(html.length / 1024).toFixed(0)} KB`);
+  }
 }
 main().catch(e => { console.error(e); process.exit(1); });

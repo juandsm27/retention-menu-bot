@@ -6,13 +6,13 @@ A QR-code menu for any restaurant that turns one scan into a returning guest. Th
 
 | Version | What it is | Code | Demo |
 |---|---|---|---|
-| v3 (current, `main`) | v2 + guests complete the order and send it to the restaurant's WhatsApp | branch `v3` | https://juandsm27.github.io/retention-menu-bot/ |
+| v3 (current, `main`) | v2 + guests complete the order and send it to the restaurant's WhatsApp; client and owner views on separate links | branch `v3` | Client: https://juandsm27.github.io/retention-menu-bot/ · Owner: https://juandsm27.github.io/retention-menu-bot/admin/ · Both side by side: https://juandsm27.github.io/retention-menu-bot/demo/ |
 | v2 (2026-12-08) | Spanish, ordering off by default, logo and colors | branch `v2` | https://juandsm27.github.io/retention-menu-bot/v2/ |
 | v1 (2026-12-03) | First build, in English | branch `v1` | https://juandsm27.github.io/retention-menu-bot/v1/ |
 
 ## Live demo and deploy
 
-- **Demo for clients (no server needed):** https://juandsm27.github.io/retention-menu-bot/ — runs the real app in the browser with the sample restaurant "Bella Casa" (owner login `bella-casa` / `demo1234`). Data stays in the visitor's browser. It is `docs/index.html`, a copy of `demo/dist/demo.html`; after code changes run `node demo/build.js` and copy the result to `docs/index.html`.
+- **Demo (no server needed):** the client menu is at https://juandsm27.github.io/retention-menu-bot/ (send this one to guests), the owner panel at https://juandsm27.github.io/retention-menu-bot/admin/ (owner login `bella-casa` / `demo1234`), and both side by side at …/demo/. They share the same sample data in the visitor's browser: an order placed in the client tab shows up in the owner tab. `node demo/build.js` writes `demo/dist/guest.html`, `admin.html` and `demo.html`; copy them to `docs/index.html`, `docs/admin/index.html` and `docs/demo/index.html`.
 - **Full app on Render:** [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/juandsm27/retention-menu-bot) — uses `render.yaml` (Node 22, 1 GB disk for the database, starter plan). After deploy, set `PUBLIC_URL` to the app address and open `/setup`.
 
 ## What the guest gets (follows the flow in the video)
