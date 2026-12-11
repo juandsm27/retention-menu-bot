@@ -19,9 +19,9 @@ function defaultSettings(name) {
     locale: 'es-CO',
     timezone: 'America/Bogota',
     // Marca: lo que ve el cliente. accentColor vacío = se calcula a partir del color principal.
-    brandColor: '#8b5cf6',
+    brandColor: '#6d28d9',
     accentColor: '',
-    backgroundColor: '#0d0b14',
+    backgroundColor: '#ffffff',
     fontStyle: 'moderna', // moderna | clasica | redondeada
     logoUrl: '', // URL https o imagen subida (data:image/...)
     showNameWithLogo: true,

@@ -9,10 +9,10 @@
 /* VOICE work: a product demo shown to restaurant owners
    IDEA the real app on a table: the guest's phone beside the owner's screen
    PICTURE the live phone and the live owner panel, wired to the same data
-   COLOUR night ground #0a0810, ink #f3f0fa, brand violet #8b5cf6, muted #a39cb8
+   COLOUR light ground #eef0f4, ink #15171c, brand violet #6d28d9, muted #555b66
    TYPE system UI (matches the app itself)
    LAYOUT laptop: phone left, owner panel right; phone/720px: one pane with a two-button switch */
-:root{color-scheme:dark;--bg:#0a0810;--ink:#f3f0fa;--muted:#a39cb8;--line:#2c2740;--brand:#8b5cf6;--panel:#14111c}
+:root{color-scheme:light;--bg:#eef0f4;--ink:#15171c;--muted:#555b66;--line:#d4d8e0;--brand:#6d28d9;--panel:#ffffff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;margin:0}
@@ -34,9 +34,9 @@ button.b:hover{border-color:var(--brand)}
 .stage{display:grid;grid-template-columns:400px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:24px;height:clamp(560px,calc(100svh - 205px),900px);padding-bottom:20px}
 .pane{display:flex;flex-direction:column;gap:8px;min-height:0}
 .pane h2{font-size:13px;font-weight:600;color:var(--muted);margin:0}
-.phone{flex:1;min-height:0;border:10px solid #1d1a26;border-radius:46px;overflow:clip;transform:translateZ(0);background:#0d0b14;box-shadow:0 0 0 1px #34304a,0 30px 80px -30px #8b5cf655}
+.phone{flex:1;min-height:0;border:10px solid #1d1a26;border-radius:46px;overflow:clip;transform:translateZ(0);background:#ffffff;box-shadow:0 0 0 1px #34304a,0 30px 60px -30px #0004}
 .screen{height:100%;overflow:auto;overscroll-behavior:contain}
-.owner{flex:1;min-height:0;border:1px solid var(--line);border-radius:16px;overflow:clip;transform:translateZ(0);background:#0d0b14}
+.owner{flex:1;min-height:0;border:1px solid var(--line);border-radius:16px;overflow:clip;transform:translateZ(0);background:#f6f7f9}
 .owner>div{height:100%}
 .boot{display:grid;place-items:center;height:100%;color:var(--muted)}
 @media (max-width:1100px){
@@ -55,7 +55,7 @@ body[data-mode=guest] header,body[data-mode=guest] .tips,body[data-mode=guest] .
 body[data-mode=guest] .stage{display:block;height:100svh;padding:0}
 body[data-mode=guest] .pane.g{height:100%;width:min(100%,460px);margin:0 auto}
 body[data-mode=guest] .phone{border:0;border-radius:0;box-shadow:none}
-@media (min-width:700px){body[data-mode=guest] .stage{padding:24px 0}body[data-mode=guest] .phone{border:10px solid #1d1a26;border-radius:46px;box-shadow:0 0 0 1px #34304a,0 30px 80px -30px #8b5cf655}}
+@media (min-width:700px){body[data-mode=guest] .stage{padding:24px 0}body[data-mode=guest] .phone{border:10px solid #1d1a26;border-radius:46px;box-shadow:0 0 0 1px #34304a,0 30px 60px -30px #0004}}
 body[data-mode=owner] .tips,body[data-mode=owner] .switch,body[data-mode=owner] .pane.g,body[data-mode=owner] .pane h2,body[data-mode=owner] .only-all{display:none}
 body[data-mode=owner] .only-owner{display:revert}
 body[data-mode=owner] header{align-items:center;padding-block:14px}
@@ -114,13 +114,13 @@ a.b:hover{border-color:var(--brand)}
   const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* blocked */ } } };
 
   const app = RMB.createApp();
-  let jar = ls.get('rmb-demo-v3b-cookie') || '';
+  let jar = ls.get('rmb-demo-v3c-cookie') || '';
   async function call(method, url, body, extra = {}) {
     const headers = { ...extra };
     if (jar) headers.cookie = jar;
     const r = await app.handle(method, url, { headers, body });
     const sc = r.headers && r.headers['set-cookie'];
-    if (sc) { jar = /Max-Age=0/.test(sc) ? '' : sc.split(';')[0]; ls.set('rmb-demo-v3b-cookie', jar); }
+    if (sc) { jar = /Max-Age=0/.test(sc) ? '' : sc.split(';')[0]; ls.set('rmb-demo-v3c-cookie', jar); }
     return r;
   }
   const realFetch = window.fetch.bind(window);
@@ -241,7 +241,7 @@ a.b:hover{border-color:var(--brand)}
   // La carta del cliente y el panel del dueño pueden estar abiertos en pestañas distintas:
   // cuando una guarda los datos, la otra los recarga y se actualiza.
   window.addEventListener('storage', e => {
-    if (!e.key || !e.key.startsWith('rmb-demo-v3b-file:') || e.key.endsWith('.tmp') || e.newValue == null) return;
+    if (!e.key || !e.key.startsWith('rmb-demo-v3c-file:') || e.key.endsWith('.tmp') || e.newValue == null) return;
     try {
       const cur = RMB.store.get(), fresh = JSON.parse(e.newValue);
       for (const k of Object.keys(cur)) delete cur[k];

@@ -337,10 +337,11 @@
     const section = (title, help, ...kids) => el('div', { class: 'section' }, el('h2', {}, title), help ? el('p', { class: 'help' }, help) : null, ...kids);
     if (s.ordering.whatsapp == null) s.ordering.whatsapp = '';
     // Restaurantes creados antes de que existiera la sección de marca.
-    for (const [k, v] of Object.entries({ brandColor: '#8b5cf6', accentColor: '', backgroundColor: '#0d0b14', fontStyle: 'moderna', logoUrl: '', showNameWithLogo: true })) if (s[k] == null) s[k] = v;
+    for (const [k, v] of Object.entries({ brandColor: '#6d28d9', accentColor: '', backgroundColor: '#ffffff', fontStyle: 'moderna', logoUrl: '', showNameWithLogo: true })) if (s[k] == null) s[k] = v;
 
     function brandingSection() {
       const PALETTES = [
+        ['Blanco y violeta', '#6d28d9', '', '#ffffff'],
         ['Noche violeta', '#8b5cf6', '', '#0d0b14'],
         ['Carbón y oro', '#d4a017', '#f2c94c', '#141210'],
         ['Crema y terracota', '#c2410c', '#9a3412', '#fbf5ec'],
@@ -360,7 +361,7 @@
           el('div', { class: 'msg-bot' }, el('div', { class: 'who' }, 'Asistente'), el('div', { class: 'text' }, 'Sí, el pollo a la parrilla es sin gluten.')),
           el('button', { class: 'btn primary block', type: 'button' }, 'Sí, lo quiero')));
       const colorIn = (p, label) => {
-        const input = el('input', { type: 'color', value: get(p) || '#8b5cf6', oninput: e => { set(p, e.target.value); refresh(); } });
+        const input = el('input', { type: 'color', value: get(p) || '#6d28d9', oninput: e => { set(p, e.target.value); refresh(); } });
         input.dataset.path = p;
         return el('label', {}, label, input);
       };
