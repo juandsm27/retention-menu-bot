@@ -56,6 +56,49 @@
     .sync-status { min-height: 1.3em; margin: 4px 0 14px; font-size: 13px; }
     .sync-status.error { color: var(--danger); }
     .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--panel-2); color: var(--text); border: 1px solid var(--line); padding: 10px 16px; border-radius: 999px; font-weight: 600; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10; }
+    .assistant-widget { position: fixed; right: 20px; bottom: 20px; z-index: 20; }
+    .assistant-launcher { display: inline-flex; align-items: center; gap: 9px; min-height: 52px; box-shadow: 0 10px 30px #8b5cf644; }
+    .assistant-launcher svg { width: 20px; height: 20px; }
+    .assistant-panel {
+      position: absolute;
+      right: 0;
+      bottom: 66px;
+      display: flex;
+      flex-direction: column;
+      width: min(390px, calc(100vw - 32px));
+      height: min(580px, calc(100dvh - 110px));
+      min-height: 340px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--panel);
+      box-shadow: 0 24px 70px #0009, 0 0 0 1px #8b5cf622;
+    }
+    .assistant-panel[hidden] { display: none; }
+    .assistant-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--panel-2) 55%, var(--panel)); }
+    .assistant-header h2 { margin: 0; font-size: 16px; }
+    .assistant-eyebrow { margin: 0 0 3px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .assistant-close { flex: 0 0 auto; width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 1; }
+    .assistant-messages { display: flex; flex: 1; flex-direction: column; gap: 10px; overflow-y: auto; padding: 16px; overscroll-behavior: contain; }
+    .assistant-message { max-width: 90%; padding: 10px 13px; border: 1px solid var(--line); border-radius: 16px; font-size: 14px; }
+    .assistant-message p { margin: 0; }
+    .assistant-message-bot { align-self: flex-start; background: var(--panel-2); border-top-left-radius: 5px; }
+    .assistant-message-user { align-self: flex-end; background: color-mix(in srgb, var(--brand) 24%, var(--panel)); border-color: color-mix(in srgb, var(--brand) 50%, var(--line)); border-top-right-radius: 5px; }
+    .assistant-message-results { width: 100%; max-width: 100%; background: transparent; border: 0; padding: 0; }
+    .assistant-results { display: grid; gap: 8px; margin-top: 10px; }
+    .assistant-result { padding: 11px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
+    .assistant-result h3 { margin: 0 0 3px; font-size: 14px; }
+    .assistant-result p { margin: 0; color: var(--muted); font-size: 12px; }
+    .assistant-result-meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; color: var(--accent); font-size: 12px; font-weight: 600; }
+    .assistant-result-stock.unavailable { color: var(--danger); }
+    .assistant-result button { width: 100%; min-height: 40px; margin-top: 9px; padding: 8px 12px; border-radius: 10px; font-size: 13px; }
+    .assistant-suggestions { display: flex; gap: 7px; overflow-x: auto; padding: 0 12px 12px; scrollbar-width: thin; }
+    .assistant-suggestion { flex: 0 0 auto; min-height: 34px; padding: 6px 10px; border: 1px solid var(--line); background: transparent; color: var(--accent); font-size: 12px; }
+    .assistant-suggestion:hover { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); }
+    .assistant-form { display: flex; align-items: center; gap: 8px; padding: 12px; border-top: 1px solid var(--line); background: var(--panel); }
+    .assistant-form input { min-width: 0; min-height: 44px; margin: 0; padding: 10px 13px; border-radius: 999px; }
+    .assistant-form button { flex: 0 0 auto; min-height: 44px; padding: 9px 14px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
     a { color: var(--brand); text-decoration: none; font-weight: 600; }
     a:hover { text-decoration: underline; }
     @media (max-width: 860px) { .cart { position: static; } header { padding: 12px 16px; } h1 { font-size: 20px; } }
@@ -67,6 +110,11 @@
       .cart-item { align-items: flex-start; }
       .cart-actions button { min-width: 44px; min-height: 44px; }
       .toast { bottom: calc(16px + env(safe-area-inset-bottom)); width: calc(100% - 32px); text-align: center; }
+      .assistant-widget { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; width: calc(100% - 24px); }
+      .assistant-panel { right: 0; bottom: 64px; width: 100%; height: min(70dvh, 560px); min-height: 320px; border-radius: 18px; }
+      .assistant-header { padding: 14px; }
+      .assistant-messages { padding: 12px; }
+      .assistant-launcher { min-height: 48px; }
     }
   </style>
 </head>
@@ -98,11 +146,59 @@
 
   <div id="toast" class="toast">Solicitud enviada. Stock reservado.</div>
 
+  <aside class="assistant-widget">
+    <section id="assistantPanel" class="assistant-panel" aria-labelledby="assistantTitle" hidden>
+      <div class="assistant-header">
+        <div>
+          <p class="assistant-eyebrow">Ayuda rápida</p>
+          <h2 id="assistantTitle">Asistente de inventario</h2>
+        </div>
+        <button id="assistantClose" class="secondary-button assistant-close" type="button" aria-label="Cerrar asistente">×</button>
+      </div>
+      <div id="assistantMessages" class="assistant-messages" role="log" aria-live="polite" aria-relevant="additions text">
+        <div class="assistant-message assistant-message-bot">
+          <p>¡Hola! Puedo ayudarte a encontrar productos por nombre, descripción o disponibilidad.</p>
+        </div>
+      </div>
+      <div class="assistant-suggestions" aria-label="Búsquedas sugeridas">
+        <button class="assistant-suggestion" type="button" data-assistant-query="¿Qué productos hay disponibles?">Ver disponibles</button>
+        <button class="assistant-suggestion" type="button" data-assistant-query="Busco café">Buscar café</button>
+      </div>
+      <form id="assistantForm" class="assistant-form">
+        <label class="sr-only" for="assistantInput">¿Qué producto buscas?</label>
+        <input id="assistantInput" type="text" autocomplete="off" placeholder="Ej. ¿Tienen queso mozzarella?">
+        <button type="submit">Buscar</button>
+      </form>
+    </section>
+    <button id="assistantToggle" class="assistant-launcher" type="button" aria-controls="assistantPanel" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-5.2A7.5 7.5 0 1 1 20 11.5Z"></path>
+        <path d="M8 11h.01M12 11h.01M16 11h.01"></path>
+      </svg>
+      <span>¿Buscas algo?</span>
+    </button>
+  </aside>
+
   <script>
     let products = [];
     let cart = {};
+    let productsLoaded = false;
     let productRefreshInProgress = false;
     let lastProductsSnapshot = null;
+    const assistantPanel = document.getElementById('assistantPanel');
+    const assistantToggle = document.getElementById('assistantToggle');
+    const assistantInput = document.getElementById('assistantInput');
+    const assistantMessages = document.getElementById('assistantMessages');
+    const assistantStopWords = new Set([
+      'a', 'al', 'algo', 'all', 'algun', 'alguna', 'algunos', 'algunas', 'available', 'availability', 'ayuda',
+      'buscar', 'busco', 'buscando', 'con', 'cual', 'cuales', 'cuanto', 'cuantos',
+      'can', 'could', 'de', 'del', 'dame', 'disponible', 'disponibles', 'do', 'el', 'ella', 'en', 'es',
+      'favor', 'find', 'for', 'get', 'have', 'hay', 'i', 'in', 'is', 'la', 'las', 'list',
+      'lista', 'listar', 'lo', 'los', 'me', 'mostrar', 'muestrame', 'necesito', 'of', 'por',
+      'please', 'producto', 'productos', 'product', 'products', 'que', 'quiero', 'quisiera',
+      'search', 'show', 'stock', 'the', 'tienen', 'tienes', 'todo', 'todos', 'todas',
+      'un', 'una', 'unos', 'unas', 'ver', 'want', 'what', 'with', 'would', 'you'
+    ]);
 
     async function refreshProducts() {
       if (productRefreshInProgress) return;
@@ -113,11 +209,13 @@
         if (!res.ok) throw new Error('No se pudo cargar el inventario');
         const data = await res.json();
         const updatedProducts = data.products || [];
+        productsLoaded = true;
         const snapshot = JSON.stringify(updatedProducts);
         if (snapshot !== lastProductsSnapshot) {
           products = updatedProducts;
           lastProductsSnapshot = snapshot;
           render();
+          updateAssistantProductCards();
         }
         status.textContent = `En vivo · revisado ${new Date().toLocaleTimeString()}`;
         status.title = '';
@@ -161,14 +259,15 @@
 
     function addToCart(id) {
       const p = products.find(x => x.id === id);
-      if (!p || p.stock <= 0) return;
+      if (!p || p.stock <= 0) return false;
       const current = cart[id] || 0;
       if (current + 1 > p.stock) {
         alert('No puedes agregar más de la cantidad en stock disponible.');
-        return;
+        return false;
       }
       cart[id] = current + 1;
       renderCart();
+      return true;
     }
 
     function removeFromCart(id) {
@@ -198,6 +297,7 @@
       if (!ids.length) {
         container.innerHTML = 'Aún no agregas productos';
         checkoutBox.style.display = 'none';
+        updateAssistantProductCards();
         return;
       }
       checkoutBox.style.display = 'block';
@@ -224,6 +324,7 @@
         `;
       }).join('');
       document.getElementById('cartTotal').textContent = '$' + total.toFixed(2);
+      updateAssistantProductCards();
     }
 
     document.getElementById('checkoutBtn').onclick = async (event) => {
@@ -267,6 +368,164 @@
     function escapeHtml(str) {
       return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
+
+    function normalizeAssistantText(value) {
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+
+    function findAssistantProducts(query) {
+      const normalizedQuery = normalizeAssistantText(query);
+      const terms = normalizedQuery.split(' ').filter(term => term.length > 1 && !assistantStopWords.has(term));
+      const browseAll = /\b(all|available|availability|dame|disponible|disponibles|inventario|lista|listar|list|mostrar|show|stock|todo|todos|todas|what|que|productos|products)\b/.test(normalizedQuery);
+      if (!terms.length) {
+        const available = browseAll ? products.filter(product => product.stock > 0) : [];
+        return { products: available.slice(0, 4), total: available.length, availableTotal: available.length, browsing: browseAll };
+      }
+
+      const matches = products.map(product => {
+        const name = normalizeAssistantText(product.name);
+        const description = normalizeAssistantText(product.description);
+        const score = terms.reduce((total, term) => total + (name.includes(term) ? 3 : description.includes(term) ? 1 : 0), 0);
+        return { product, score };
+      }).filter(match => match.score > 0)
+        .sort((a, b) => b.score - a.score || Number(b.product.stock > 0) - Number(a.product.stock > 0) || a.product.name.localeCompare(b.product.name));
+
+      return {
+        products: matches.slice(0, 4).map(match => match.product),
+        total: matches.length,
+        availableTotal: matches.filter(match => match.product.stock > 0).length,
+        browsing: false
+      };
+    }
+
+    function appendAssistantMessage(text, type = 'bot') {
+      const message = document.createElement('div');
+      message.className = `assistant-message assistant-message-${type}`;
+      const paragraph = document.createElement('p');
+      paragraph.textContent = text;
+      message.appendChild(paragraph);
+      assistantMessages.appendChild(message);
+      assistantMessages.scrollTop = assistantMessages.scrollHeight;
+      return message;
+    }
+
+    function renderAssistantResults(message, result) {
+      message.classList.add('assistant-message-results');
+      const list = document.createElement('div');
+      list.className = 'assistant-results';
+      for (const product of result.products) {
+        const card = document.createElement('article');
+        card.className = 'assistant-result';
+        card.dataset.productId = product.id;
+
+        const name = document.createElement('h3');
+        name.textContent = product.name;
+        card.appendChild(name);
+        if (product.description) {
+          const description = document.createElement('p');
+          description.textContent = product.description;
+          card.appendChild(description);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'assistant-result-meta';
+        const price = document.createElement('span');
+        price.textContent = `$${product.price.toFixed(2)}`;
+        meta.appendChild(price);
+        const stock = document.createElement('span');
+        stock.className = `assistant-result-stock${product.stock > 0 ? '' : ' unavailable'}`;
+        stock.textContent = product.stock > 0 ? `Disponibles: ${product.stock}` : 'Sin disponibilidad';
+        meta.appendChild(stock);
+        card.appendChild(meta);
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'assistant-add-button';
+        button.addEventListener('click', () => {
+          if (addToCart(product.id)) appendAssistantMessage(`${product.name} se agregó a tu solicitud. Se reserva al enviar la solicitud.`);
+        });
+        card.appendChild(button);
+        list.appendChild(card);
+      }
+      message.appendChild(list);
+      assistantMessages.appendChild(message);
+      updateAssistantProductCards();
+      assistantMessages.scrollTop = assistantMessages.scrollHeight;
+    }
+
+    function updateAssistantProductCards() {
+      if (!assistantPanel) return;
+      assistantPanel.querySelectorAll('.assistant-result').forEach(card => {
+        const product = products.find(item => item.id === card.dataset.productId);
+        if (!product) return;
+        const stock = card.querySelector('.assistant-result-stock');
+        stock.classList.toggle('unavailable', product.stock <= 0);
+        stock.textContent = product.stock > 0 ? `Disponibles: ${product.stock}` : 'Sin disponibilidad';
+        const button = card.querySelector('.assistant-add-button');
+        const inCart = cart[product.id] || 0;
+        button.disabled = product.stock <= 0 || inCart >= product.stock;
+        button.textContent = product.stock <= 0 ? 'Sin disponibilidad' : inCart ? `Añadir otro (${inCart} en tu solicitud)` : 'Agregar a solicitud';
+      });
+    }
+
+    function searchWithAssistant(query) {
+      const cleanQuery = query.trim();
+      if (!cleanQuery) return;
+      appendAssistantMessage(cleanQuery, 'user');
+      if (!productsLoaded) {
+        appendAssistantMessage('Estoy cargando el inventario. Inténtalo de nuevo en un momento.');
+        return;
+      }
+      if (!products.length) {
+        appendAssistantMessage('Todavía no hay productos en el inventario.');
+        return;
+      }
+
+      const result = findAssistantProducts(cleanQuery);
+      if (!result.total) {
+        appendAssistantMessage(result.browsing
+          ? 'Ahora no hay productos disponibles en el inventario.'
+          : 'No encontré coincidencias. Prueba con el nombre del producto o una palabra de su descripción.');
+        return;
+      }
+
+      const response = result.browsing
+        ? `Hay ${result.total} productos disponibles. Te muestro ${result.products.length}:`
+        : result.availableTotal
+          ? `Encontré ${result.total} opción${result.total === 1 ? '' : 'es'}${result.total > result.products.length ? `; te muestro las primeras ${result.products.length}` : ''}:`
+          : `Encontré ${result.total} opción${result.total === 1 ? '' : 'es'}, pero ahora no hay unidades disponibles:`;
+      const message = appendAssistantMessage(response);
+      renderAssistantResults(message, result);
+    }
+
+    assistantToggle.addEventListener('click', () => {
+      const open = assistantPanel.hidden;
+      assistantPanel.hidden = !open;
+      assistantToggle.setAttribute('aria-expanded', String(open));
+      if (open) assistantInput.focus();
+    });
+    document.getElementById('assistantClose').addEventListener('click', () => {
+      assistantPanel.hidden = true;
+      assistantToggle.setAttribute('aria-expanded', 'false');
+      assistantToggle.focus();
+    });
+    document.getElementById('assistantForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const query = assistantInput.value;
+      assistantInput.value = '';
+      searchWithAssistant(query);
+      assistantInput.focus();
+    });
+    document.querySelectorAll('[data-assistant-query]').forEach(button => {
+      button.addEventListener('click', () => searchWithAssistant(button.dataset.assistantQuery));
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !assistantPanel.hidden) {
+        assistantPanel.hidden = true;
+        assistantToggle.setAttribute('aria-expanded', 'false');
+        assistantToggle.focus();
+      }
+    });
 
     refreshProducts();
     setInterval(refreshProducts, 5000);
