@@ -24,6 +24,8 @@ function createApp() {
   app.use(express.json({ limit: '2mb' }));
   const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 
+  app.get('/health', (req, res) => res.status(200).send('ok'));
+
   // ---------- Guest side ----------
   app.get('/', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'guest.html')));
   app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'admin.html')));
