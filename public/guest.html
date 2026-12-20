@@ -58,6 +58,15 @@
     a { color: var(--brand); text-decoration: none; font-weight: 600; }
     a:hover { text-decoration: underline; }
     @media (max-width: 860px) { .cart { position: static; } header { padding: 12px 16px; } h1 { font-size: 20px; } }
+    @media (max-width: 520px) {
+      header { align-items: flex-start; flex-direction: column; gap: 4px; }
+      .main { gap: 16px; padding: 12px; }
+      .grid { grid-template-columns: 1fr; }
+      .card, .cart { padding: 16px; }
+      .cart-item { align-items: flex-start; }
+      .cart-actions button { min-width: 44px; min-height: 44px; }
+      .toast { bottom: calc(16px + env(safe-area-inset-bottom)); width: calc(100% - 32px); text-align: center; }
+    }
   </style>
 </head>
 <body>

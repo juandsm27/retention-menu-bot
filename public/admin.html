@@ -29,6 +29,7 @@
     h2 { font-size: 19px; margin: 0 0 8px; }
     .container { max-width: 1120px; margin: 24px auto; padding: 0 24px; width: 100%; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; box-shadow: 0 10px 30px #15171c08; }
+    .table-wrap { overflow-x: auto; }
     button { background: var(--brand); color: var(--on-brand); border: 1px solid var(--brand); padding: 10px 16px; border-radius: 999px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
     button:hover { opacity: 0.88; }
     button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 28%, transparent); outline-offset: 2px; }
@@ -66,6 +67,27 @@
       .product-form { grid-template-columns: 1fr 1fr; }
       .product-form button { grid-column: 1 / -1; }
     }
+    @media (max-width: 560px) {
+      header { flex-wrap: wrap; }
+      header h1 { font-size: 18px; }
+      .header-actions { width: 100%; justify-content: space-between; }
+      .header-actions button, .header-actions a { min-height: 44px; display: inline-flex; align-items: center; }
+      .product-form { grid-template-columns: 1fr; }
+      .product-form button { grid-column: auto; min-height: 44px; width: 100%; }
+      .table-wrap { overflow: visible; }
+      .table-wrap table, .table-wrap tbody, .table-wrap tr, .table-wrap td { display: block; width: 100%; }
+      .table-wrap thead { display: none; }
+      .table-wrap tbody { display: grid; gap: 10px; }
+      .table-wrap tr { border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; background: var(--panel); }
+      .table-wrap td { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+      .table-wrap td::before { content: attr(data-label); color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+      .table-wrap td[colspan] { display: block; }
+      .table-wrap td[colspan]::before { content: none; }
+      .table-wrap td:last-child { border-bottom: 0; }
+      .table-wrap td.stock-actions, .table-wrap td.order-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .table-wrap td.stock-actions::before, .table-wrap td.order-actions::before { flex-basis: 100%; }
+      .table-wrap td.stock-actions button, .table-wrap td.order-actions button { flex: 1 1 130px; min-height: 44px; }
+    }
   </style>
 </head>
 <body>
@@ -92,7 +114,7 @@
         <h2>Solicitudes de compradores</h2>
         <p class="muted small">Toma una solicitud para gestionarla y márcala como pagada cuando recibas el pago. Cancelarla libera el stock reservado.</p>
         <p id="refreshStatus" class="refresh-status" aria-live="off">Conectando con el panel…</p>
-        <div style="overflow-x: auto;">
+        <div class="table-wrap">
           <table>
             <thead>
               <tr>
@@ -127,17 +149,19 @@
           <button type="submit">Agregar</button>
         </form>
 
-        <table>
-          <thead>
-            <tr>
-              <th>Producto</th>
-              <th>Precio</th>
-              <th>Disponible</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody id="productsTable"><tr><td colspan="4" class="muted">Cargando productos...</td></tr></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th>Precio</th>
+                <th>Disponible</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="productsTable"><tr><td colspan="4" class="muted">Cargando productos...</td></tr></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -230,10 +254,10 @@
       }
       tbody.innerHTML = products.map(p => `
         <tr>
-          <td><strong>${escapeHtml(p.name)}</strong><br><small class="product-description">${escapeHtml(p.description || '')}</small></td>
-          <td>$${p.price.toFixed(2)}</td>
-          <td><strong>${p.stock}</strong></td>
-          <td class="stock-actions">
+          <td data-label="Producto"><strong>${escapeHtml(p.name)}</strong><br><small class="product-description">${escapeHtml(p.description || '')}</small></td>
+          <td data-label="Precio">$${p.price.toFixed(2)}</td>
+          <td data-label="Disponible"><strong>${p.stock}</strong></td>
+          <td data-label="Acciones" class="stock-actions">
             <button class="secondary-button" onclick="quickStock('${p.id}', ${p.stock + 5})">+5 Stock</button>
             <button class="warning-button" onclick="quickStock('${p.id}', Math.max(0, ${p.stock - 5}))">-5 Stock</button>
           </td>
@@ -283,12 +307,12 @@
       const statusLabels = { new: 'Nueva', processing: 'En gestión', paid: 'Pagada', cancelled: 'Cancelada' };
       tbody.innerHTML = orders.slice().reverse().map(o => `
         <tr>
-          <td><strong>#${o.number}</strong></td>
-          <td>${escapeHtml(o.customerName)}</td>
-          <td>${o.items.map(i => `${i.qty}x ${escapeHtml(i.name)}`).join(', ')}</td>
-          <td>$${o.total.toFixed(2)}</td>
-          <td><span class="badge ${o.status}">${statusLabels[o.status] || escapeHtml(o.status)}</span></td>
-          <td>
+          <td data-label="Solicitud"><strong>#${o.number}</strong></td>
+          <td data-label="Comprador">${escapeHtml(o.customerName)}</td>
+          <td data-label="Productos">${o.items.map(i => `${i.qty}x ${escapeHtml(i.name)}`).join(', ')}</td>
+          <td data-label="Total">$${o.total.toFixed(2)}</td>
+          <td data-label="Estado"><span class="badge ${o.status}">${statusLabels[o.status] || escapeHtml(o.status)}</span></td>
+          <td data-label="Acciones" class="order-actions">
             ${o.status === 'new' ? `<button onclick="updateOrderStatus('${o.id}', 'processing')">Tomar solicitud</button>` : ''}
             ${o.status === 'processing' ? `<button class="success-button" onclick="updateOrderStatus('${o.id}', 'paid')">Marcar pagada</button>` : ''}
             ${o.status !== 'cancelled' ? `<button class="danger-button" onclick="updateOrderStatus('${o.id}', 'cancelled')">Cancelar y liberar stock</button>` : ''}
