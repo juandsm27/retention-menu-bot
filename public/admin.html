@@ -57,6 +57,10 @@
     .product-form label { display: block; color: var(--muted); font-size: 13px; }
     .product-form input { margin-bottom: 0; }
     .product-description { color: var(--muted); }
+    .date-filter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+    .date-filter label { color: var(--muted); font-size: 13px; }
+    .date-filter select, .date-filter input { width: auto; min-width: 150px; margin: 0; }
+    .date-filter [hidden] { display: none; }
     .stock-actions, .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     a { color: var(--brand); text-decoration: none; font-weight: 600; }
     a:hover { text-decoration: underline; }
@@ -75,6 +79,7 @@
       .header-actions button, .header-actions a { min-height: 44px; display: inline-flex; align-items: center; }
       .product-form { grid-template-columns: 1fr; }
       .product-form button { grid-column: auto; min-height: 44px; width: 100%; }
+      .date-filter select, .date-filter input { flex: 1; min-width: 135px; min-height: 44px; }
       .table-wrap { overflow: visible; }
       .table-wrap table, .table-wrap tbody, .table-wrap tr, .table-wrap td { display: block; width: 100%; }
       .table-wrap thead { display: none; }
@@ -114,12 +119,24 @@
       <div class="card">
         <h2>Solicitudes de compradores</h2>
         <p class="muted small">Toma una solicitud para gestionarla y márcala como pagada cuando recibas el pago. Cancelarla libera el stock reservado.</p>
+        <div class="date-filter">
+          <label for="orderDateUnit">Filtrar por fecha:</label>
+          <select id="orderDateUnit">
+            <option value="all">Todo el historial</option>
+            <option value="day">Día</option>
+            <option value="month">Mes</option>
+            <option value="year">Año</option>
+          </select>
+          <label id="orderDateValueLabel" for="orderDateValue" hidden>Fecha</label>
+          <input type="date" id="orderDateValue" aria-label="Fecha del pedido" hidden disabled>
+        </div>
         <p id="refreshStatus" class="refresh-status" aria-live="off">Conectando con el panel…</p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>#</th>
+                <th>Fecha</th>
                 <th>Comprador</th>
                 <th>Productos solicitados</th>
                 <th>Total estimado</th>
@@ -127,7 +144,7 @@
                 <th>Acciones</th>
               </tr>
             </thead>
-            <tbody id="ordersTable"><tr><td colspan="6" class="muted">Cargando pedidos...</td></tr></tbody>
+            <tbody id="ordersTable"><tr><td colspan="7" class="muted">Cargando pedidos...</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -172,6 +189,10 @@
     let refreshInterval;
     let lastProductsSnapshot = null;
     let lastOrdersSnapshot = null;
+    let currentOrders = [];
+    const orderDateUnit = document.getElementById('orderDateUnit');
+    const orderDateValue = document.getElementById('orderDateValue');
+    const orderDateValueLabel = document.getElementById('orderDateValueLabel');
 
     async function checkAuth() {
       const res = await fetch('/api/admin/products', { cache: 'no-store' });
@@ -225,6 +246,7 @@
           lastProductsSnapshot = productsSnapshot;
         }
         if (ordersSnapshot !== lastOrdersSnapshot) {
+          currentOrders = orders;
           renderOrders(orders);
           lastOrdersSnapshot = ordersSnapshot;
         }
@@ -302,13 +324,32 @@
     function renderOrders(orders) {
       const tbody = document.getElementById('ordersTable');
       if (!orders.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="muted">No hay pedidos todavía.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="muted">No hay pedidos todavía.</td></tr>';
+        return;
+      }
+      const dateUnit = orderDateUnit.value;
+      const dateValue = orderDateValue.value;
+      const visibleOrders = orders.filter(order => {
+        if (dateUnit === 'all' || !dateValue) return true;
+        if (!order.createdAt) return false;
+        const date = new Date(order.createdAt);
+        if (!Number.isFinite(date.getTime())) return false;
+        const year = String(date.getFullYear());
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        if (dateUnit === 'day') return `${year}-${month}-${day}` === dateValue;
+        if (dateUnit === 'month') return `${year}-${month}` === dateValue;
+        return year === dateValue;
+      });
+      if (!visibleOrders.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="muted">No hay solicitudes para esta fecha.</td></tr>';
         return;
       }
       const statusLabels = { new: 'Nueva', processing: 'En gestión', paid: 'Pagada', cancelled: 'Cancelada' };
-      tbody.innerHTML = orders.slice().reverse().map(o => `
+      tbody.innerHTML = visibleOrders.slice().reverse().map(o => `
         <tr>
           <td data-label="Solicitud"><strong>#${o.number}</strong></td>
+          <td data-label="Fecha">${o.createdAt && Number.isFinite(new Date(o.createdAt).getTime()) ? new Date(o.createdAt).toLocaleString() : '—'}</td>
           <td data-label="Comprador">${escapeHtml(o.customerName)}</td>
           <td data-label="Productos">${o.items.map(i => `${i.qty}x ${escapeHtml(i.name)}`).join(', ')}</td>
           <td data-label="Total">$${o.total.toFixed(2)}</td>
@@ -321,6 +362,25 @@
         </tr>
       `).join('');
     }
+
+    orderDateUnit.addEventListener('change', () => {
+      const unit = orderDateUnit.value;
+      const date = new Date();
+      orderDateValue.hidden = unit === 'all';
+      orderDateValue.disabled = unit === 'all';
+      orderDateValueLabel.hidden = unit === 'all';
+      orderDateValueLabel.textContent = unit === 'month' ? 'Mes:' : unit === 'year' ? 'Año:' : 'Día:';
+      orderDateValue.type = unit === 'year' ? 'number' : unit === 'month' ? 'month' : 'date';
+      orderDateValue.min = unit === 'year' ? '1900' : '';
+      orderDateValue.max = unit === 'year' ? String(date.getFullYear()) : '';
+      orderDateValue.value = unit === 'all' ? '' : unit === 'year'
+        ? String(date.getFullYear())
+        : unit === 'month'
+          ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+          : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      renderOrders(currentOrders);
+    });
+    orderDateValue.addEventListener('input', () => renderOrders(currentOrders));
 
     async function updateOrderStatus(id, status) {
       const res = await fetch(`/api/admin/orders/${id}`, {
