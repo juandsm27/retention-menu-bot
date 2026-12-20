@@ -5,52 +5,83 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inventario para compradores</title>
   <style>
-    :root { font-family: system-ui, -apple-system, sans-serif; color-scheme: light dark; background: #0f172a; color: #f8fafc; }
-    body { margin: 0; padding: 0; display: flex; flex-direction: column; min-height: 100vh; }
-    header { background: #1e293b; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
-    h1 { margin: 0; font-size: 1.25rem; }
-    .main { display: grid; grid-template-columns: 1fr 360px; gap: 2rem; padding: 2rem; max-width: 1200px; margin: 0 auto; width: 100%; box-sizing: border-box; }
-    @media (max-width: 860px) { .main { grid-template-columns: 1fr; padding: 1rem; } }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between; }
-    .card h3 { margin: 0 0 0.5rem 0; font-size: 1.1rem; }
-    .card p { margin: 0 0 1rem 0; color: #94a3b8; font-size: 0.9rem; }
-    .meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
-    .price { font-weight: bold; font-size: 1.1rem; color: #38bdf8; }
-    .stock { font-size: 0.85rem; padding: 0.25rem 0.5rem; border-radius: 99px; background: #334155; }
-    .stock.low { background: #7f1d1d; color: #fca5a5; }
-    button { background: #3b82f6; color: white; border: none; padding: 0.6rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
-    button:hover { background: #2563eb; }
-    button:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
-    .cart { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.5rem; height: fit-content; position: sticky; top: 2rem; }
-    .cart h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid #334155; padding-bottom: 0.75rem; }
-    .cart-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; font-size: 0.95rem; }
-    .total { font-size: 1.1rem; font-weight: bold; margin: 1rem 0; border-top: 1px solid #334155; padding-top: 0.75rem; display: flex; justify-content: space-between; }
-    input[type="text"] { width: 100%; padding: 0.6rem; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; box-sizing: border-box; margin-bottom: 1rem; }
-    .toast { position: fixed; bottom: 2rem; right: 2rem; background: #22c55e; color: #0f172a; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: bold; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+    :root {
+      --brand: #6d28d9;
+      --accent: color-mix(in srgb, var(--brand) 70%, black);
+      --on-brand: #fff;
+      --bg: #f6f7f9;
+      --panel: #fff;
+      --panel-2: #eef0f4;
+      --line: #dcdfe6;
+      --text: #15171c;
+      --muted: #555b66;
+      --danger: #b91c1c;
+      --radius: 16px;
+      --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+    button, input { font: inherit; color: inherit; }
+    header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(8px); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+    h1 { margin: 0; font-size: 24px; }
+    h2 { font-size: 19px; margin: 0 0 8px; }
+    .main { display: grid; grid-template-columns: 1fr 360px; gap: 24px; padding: 24px; max-width: 1200px; margin: 0 auto; width: 100%; }
+    @media (max-width: 860px) { .main { grid-template-columns: 1fr; padding: 16px; } }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+    .card, .cart { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+    .card { display: flex; flex-direction: column; justify-content: space-between; }
+    .card h3 { margin: 0 0 8px; font-size: 17px; }
+    .card p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+    .meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 16px; }
+    .price { font-weight: 700; font-size: 17px; color: var(--accent); }
+    .stock { font-size: 13px; padding: 5px 10px; border-radius: 999px; background: var(--panel-2); color: var(--text); }
+    .stock.low { background: #fef3c7; color: #92400e; }
+    button { background: var(--brand); color: var(--on-brand); border: 1px solid var(--brand); padding: 10px 16px; border-radius: 999px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+    button:hover { opacity: 0.88; }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 28%, transparent); outline-offset: 2px; }
+    button:disabled { background: var(--panel-2); border-color: var(--line); color: var(--muted); cursor: not-allowed; }
+    button.secondary-button { background: var(--panel-2); border-color: var(--line); color: var(--text); }
+    button.danger-button { background: transparent; border-color: var(--line); color: var(--danger); }
+    .cart { height: fit-content; position: sticky; top: 82px; box-shadow: 0 10px 30px #15171c0a; }
+    .cart h2 { margin-top: 0; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+    .cart-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 14px; }
+    .cart-actions { display: flex; gap: 6px; align-items: center; }
+    .cart-actions button { min-width: 32px; padding: 5px 9px; font-size: 13px; }
+    .total { font-size: 17px; font-weight: 700; margin: 16px 0; border-top: 1px solid var(--line); padding-top: 12px; display: flex; justify-content: space-between; }
+    input[type="text"] { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); margin: 6px 0 16px; }
+    input[type="text"]:focus { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); outline: none; }
+    .muted, .sync-status { color: var(--muted); }
+    .sync-status { min-height: 1.3em; margin: 4px 0 14px; font-size: 13px; }
+    .sync-status.error { color: var(--danger); }
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 16px; border-radius: 999px; font-weight: 600; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.16); z-index: 10; }
+    a { color: var(--brand); text-decoration: none; font-weight: 600; }
+    a:hover { text-decoration: underline; }
+    @media (max-width: 860px) { .cart { position: static; } header { padding: 12px 16px; } h1 { font-size: 20px; } }
   </style>
 </head>
 <body>
   <header>
-    <h1>📦 Inventario para compradores</h1>
-    <a href="/admin" style="color: #38bdf8; text-decoration: none; font-size: 0.9rem;">Panel de Administración →</a>
+    <h1>Inventario para compradores</h1>
+    <a href="/admin">Panel de gestión →</a>
   </header>
 
   <div class="main">
     <section>
       <h2>Inventario disponible</h2>
+      <p id="inventoryStatus" class="sync-status" aria-live="off">Conectando con el inventario…</p>
       <div id="productsGrid" class="grid">Cargando inventario...</div>
     </section>
 
     <aside class="cart">
       <h2>Tu solicitud</h2>
-      <div id="cartItems" style="color: #94a3b8; margin-bottom: 1rem;">Aún no agregas productos</div>
+      <div id="cartItems" class="muted" style="margin-bottom: 1rem;">Aún no agregas productos</div>
       <div id="cartCheckout" style="display: none;">
         <div class="total"><span>Total estimado:</span> <span id="cartTotal">$0.00</span></div>
-        <label style="font-size: 0.85rem; color: #94a3b8; display: block; margin-bottom: 0.3rem;">Comprador o empresa:</label>
+        <label for="customerName">Comprador o empresa:</label>
         <input type="text" id="customerName" placeholder="Ej. Restaurante Central">
         <button id="checkoutBtn" style="width: 100%;">Enviar solicitud</button>
-        <small style="display:block; color:#94a3b8; margin-top:.75rem;">El stock se reserva al enviar. Gestión confirmará el pago.</small>
+        <small class="muted" style="display:block; margin-top:.75rem;">El stock se reserva al enviar. Gestión confirmará el pago.</small>
       </div>
     </aside>
   </div>
@@ -59,20 +90,42 @@
 
   <script>
     let products = [];
-    let cart = {}; // { productId: qty }
+    let cart = {};
+    let productRefreshInProgress = false;
+    let lastProductsSnapshot = null;
 
-    async function loadProducts() {
-      const res = await fetch('/api/products');
-      if (!res.ok) throw new Error('No se pudo cargar el inventario');
-      const data = await res.json();
-      products = data.products || [];
-      render();
+    async function refreshProducts() {
+      if (productRefreshInProgress) return;
+      productRefreshInProgress = true;
+      const status = document.getElementById('inventoryStatus');
+      try {
+        const res = await fetch('/api/products', { cache: 'no-store' });
+        if (!res.ok) throw new Error('No se pudo cargar el inventario');
+        const data = await res.json();
+        const updatedProducts = data.products || [];
+        const snapshot = JSON.stringify(updatedProducts);
+        if (snapshot !== lastProductsSnapshot) {
+          products = updatedProducts;
+          lastProductsSnapshot = snapshot;
+          render();
+        }
+        status.textContent = `En vivo · revisado ${new Date().toLocaleTimeString()}`;
+        status.title = '';
+        status.classList.remove('error');
+      } catch (error) {
+        status.textContent = 'No se pudo actualizar el inventario; reintentando…';
+        status.title = error.message;
+        status.classList.add('error');
+        if (!products.length) document.getElementById('productsGrid').textContent = error.message;
+      } finally {
+        productRefreshInProgress = false;
+      }
     }
 
     function render() {
       const grid = document.getElementById('productsGrid');
       if (!products.length) {
-        grid.innerHTML = '<p style="color: #94a3b8;">No hay productos en el inventario.</p>';
+        grid.innerHTML = '<p class="muted">No hay productos en el inventario.</p>';
         return;
       }
       grid.innerHTML = products.map(p => `
@@ -152,10 +205,10 @@
               <small>$${p.price.toFixed(2)} x ${qty}</small>
             </div>
             <div style="display: flex; gap: 0.4rem; align-items: center;">
-              <button onclick="changeQty('${id}', -1)" style="padding: 0.2rem 0.5rem; font-size: 0.8rem;">-</button>
+              <button class="secondary-button" onclick="changeQty('${id}', -1)">-</button>
               <span>${qty}</span>
-              <button onclick="changeQty('${id}', 1)" style="padding: 0.2rem 0.5rem; font-size: 0.8rem;">+</button>
-              <button onclick="removeFromCart('${id}')" style="background: #ef4444; padding: 0.2rem 0.5rem; font-size: 0.8rem;">x</button>
+              <button class="secondary-button" onclick="changeQty('${id}', 1)">+</button>
+              <button class="danger-button" onclick="removeFromCart('${id}')" aria-label="Quitar ${escapeHtml(p.name)}">×</button>
             </div>
           </div>
         `;
@@ -179,18 +232,14 @@
         const data = await res.json();
         if (!res.ok) {
           alert(data.error || 'No se pudo enviar la solicitud');
-          loadProducts().catch(error => {
-            document.getElementById('productsGrid').textContent = error.message;
-          });
+          refreshProducts();
           return;
         }
 
         cart = {};
         document.getElementById('customerName').value = '';
         showToast(`Solicitud #${data.order.number} enviada. Stock reservado.`);
-        loadProducts().catch(error => {
-          document.getElementById('productsGrid').textContent = `Solicitud creada, pero ${error.message.toLowerCase()}.`;
-        });
+        await refreshProducts();
       } catch (error) {
         alert(error.message || 'No se pudo enviar la solicitud');
       } finally {
@@ -209,8 +258,10 @@
       return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    loadProducts().catch(error => {
-      document.getElementById('productsGrid').textContent = error.message;
+    refreshProducts();
+    setInterval(refreshProducts, 5000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshProducts();
     });
   </script>
 </body>

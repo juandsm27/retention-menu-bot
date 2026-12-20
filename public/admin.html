@@ -5,30 +5,73 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Gestión de solicitudes - Inventario</title>
   <style>
-    :root { font-family: system-ui, -apple-system, sans-serif; color-scheme: light dark; background: #0f172a; color: #f8fafc; }
-    body { margin: 0; padding: 0; }
-    header { background: #1e293b; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
-    h1 { margin: 0; font-size: 1.25rem; }
-    .container { max-width: 1000px; margin: 2rem auto; padding: 0 1rem; box-sizing: border-box; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; }
-    button { background: #3b82f6; color: white; border: none; padding: 0.5rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    button:hover { background: #2563eb; }
-    input, textarea { width: 100%; padding: 0.6rem; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; box-sizing: border-box; margin-bottom: 0.75rem; }
-    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-    th, td { text-align: left; padding: 0.75rem; border-bottom: 1px solid #334155; font-size: 0.9rem; }
-    th { color: #94a3b8; }
-    .badge { padding: 0.2rem 0.5rem; border-radius: 99px; font-size: 0.75rem; font-weight: bold; }
-    .badge.new { background: #eab308; color: #0f172a; }
-    .badge.processing { background: #38bdf8; color: #0f172a; }
-    .badge.paid { background: #22c55e; color: #0f172a; }
-    .badge.cancelled { background: #ef4444; color: white; }
-    .login-box { max-width: 400px; margin: 6rem auto; }
+    :root {
+      --brand: #6d28d9;
+      --accent: color-mix(in srgb, var(--brand) 70%, black);
+      --on-brand: #fff;
+      --bg: #f6f7f9;
+      --panel: #fff;
+      --panel-2: #eef0f4;
+      --line: #dcdfe6;
+      --text: #15171c;
+      --muted: #555b66;
+      --danger: #b91c1c;
+      --ok: #15803d;
+      --radius: 16px;
+      --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+    button, input, textarea { font: inherit; color: inherit; }
+    header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(8px); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--line); }
+    h1 { margin: 0; font-size: 24px; }
+    h2 { font-size: 19px; margin: 0 0 8px; }
+    .container { max-width: 1120px; margin: 24px auto; padding: 0 24px; width: 100%; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; box-shadow: 0 10px 30px #15171c08; }
+    button { background: var(--brand); color: var(--on-brand); border: 1px solid var(--brand); padding: 10px 16px; border-radius: 999px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+    button:hover { opacity: 0.88; }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 28%, transparent); outline-offset: 2px; }
+    button.secondary-button { background: var(--panel-2); border-color: var(--line); color: var(--text); }
+    button.success-button { background: var(--ok); border-color: var(--ok); }
+    button.warning-button { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
+    button.danger-button { background: transparent; border-color: var(--line); color: var(--danger); }
+    input, textarea { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); margin: 6px 0 12px; }
+    input:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); outline: none; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+    th { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .badge.new { background: #fef3c7; color: #92400e; }
+    .badge.processing { background: color-mix(in srgb, var(--brand) 14%, white); color: var(--accent); }
+    .badge.paid { background: #dcfce7; color: #166534; }
+    .badge.cancelled { background: #fee2e2; color: #991b1b; }
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+    .login-box { max-width: 420px; margin: 10vh auto; }
+    .refresh-status { min-height: 1.3em; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+    .refresh-status.error { color: var(--danger); }
+    .product-form { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: 16px; }
+    .product-form label { display: block; color: var(--muted); font-size: 13px; }
+    .product-form input { margin-bottom: 0; }
+    .product-description { color: var(--muted); }
+    .stock-actions, .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    a { color: var(--brand); text-decoration: none; font-weight: 600; }
+    a:hover { text-decoration: underline; }
+    @media (max-width: 760px) {
+      header { padding: 12px 16px; align-items: flex-start; }
+      h1 { font-size: 20px; }
+      .container { padding: 0 16px; margin: 16px auto; }
+      .card { padding: 16px; }
+      .product-form { grid-template-columns: 1fr 1fr; }
+      .product-form button { grid-column: 1 / -1; }
+    }
   </style>
 </head>
 <body>
   <div id="loginView" class="container login-box card">
     <h2>Acceso de gestión</h2>
-    <p style="color: #94a3b8; font-size: 0.9rem;">Contraseña por defecto: <code>admin</code> (configurable vía <code>ADMIN_PASSWORD</code>)</p>
+    <p class="muted small">Ingresa la contraseña de gestión configurada.</p>
     <form id="loginForm">
       <input type="password" id="passwordIn" placeholder="Contraseña" required>
       <button type="submit" style="width: 100%;">Entrar</button>
@@ -38,16 +81,17 @@
   <div id="adminView" style="display: none;">
     <header>
       <h1>Gestión de inventario y solicitudes</h1>
-      <div>
-        <a href="/" target="_blank" style="color: #38bdf8; text-decoration: none; margin-right: 1.5rem;">Ver inventario ↗</a>
-        <button onclick="logout()" style="background: #ef4444; padding: 0.4rem 0.8rem; font-size: 0.85rem;">Salir</button>
+      <div class="header-actions">
+        <a href="/" target="_blank">Ver inventario ↗</a>
+        <button class="danger-button" onclick="logout()">Salir</button>
       </div>
     </header>
 
     <div class="container">
       <div class="card">
         <h2>Solicitudes de compradores</h2>
-        <p style="color:#94a3b8; font-size:.9rem;">Toma una solicitud para gestionarla y márcala como pagada cuando recibas el pago. Cancelarla libera el stock reservado.</p>
+        <p class="muted small">Toma una solicitud para gestionarla y márcala como pagada cuando recibas el pago. Cancelarla libera el stock reservado.</p>
+        <p id="refreshStatus" class="refresh-status" aria-live="off">Conectando con el panel…</p>
         <div style="overflow-x: auto;">
           <table>
             <thead>
@@ -60,25 +104,25 @@
                 <th>Acciones</th>
               </tr>
             </thead>
-            <tbody id="ordersTable"><tr><td colspan="6" style="color: #94a3b8;">Cargando pedidos...</td></tr></tbody>
+            <tbody id="ordersTable"><tr><td colspan="6" class="muted">Cargando pedidos...</td></tr></tbody>
           </table>
         </div>
       </div>
 
       <div class="card">
         <h2>Productos y stock</h2>
-        <form id="productForm" style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 0.75rem; align-items: end; margin-bottom: 1rem;">
+        <form id="productForm" class="product-form">
           <div>
-            <label style="font-size: 0.8rem; color: #94a3b8;">Nombre y descripción</label>
-            <input type="text" id="pName" placeholder="Nombre del producto" required style="margin:0;">
+            <label for="pName">Nombre y descripción</label>
+            <input type="text" id="pName" placeholder="Nombre del producto" required>
           </div>
           <div>
-            <label style="font-size: 0.8rem; color: #94a3b8;">Precio ($)</label>
-            <input type="number" id="pPrice" step="0.01" min="0" placeholder="0.00" required style="margin:0;">
+            <label for="pPrice">Precio ($)</label>
+            <input type="number" id="pPrice" step="0.01" min="0" placeholder="0.00" required>
           </div>
           <div>
-            <label style="font-size: 0.8rem; color: #94a3b8;">Stock inicial</label>
-            <input type="number" id="pStock" min="0" placeholder="10" required style="margin:0;">
+            <label for="pStock">Stock inicial</label>
+            <input type="number" id="pStock" min="0" placeholder="10" required>
           </div>
           <button type="submit">Agregar</button>
         </form>
@@ -92,19 +136,24 @@
               <th>Acciones</th>
             </tr>
           </thead>
-          <tbody id="productsTable"><tr><td colspan="4" style="color: #94a3b8;">Cargando productos...</td></tr></tbody>
+          <tbody id="productsTable"><tr><td colspan="4" class="muted">Cargando productos...</td></tr></tbody>
         </table>
       </div>
     </div>
   </div>
 
   <script>
+    let dataRefreshInProgress = false;
+    let refreshInterval;
+    let lastProductsSnapshot = null;
+    let lastOrdersSnapshot = null;
+
     async function checkAuth() {
-      const res = await fetch('/api/admin/products');
+      const res = await fetch('/api/admin/products', { cache: 'no-store' });
       if (res.ok) {
         document.getElementById('loginView').style.display = 'none';
         document.getElementById('adminView').style.display = 'block';
-        loadData();
+        startAutoRefresh();
       }
     }
 
@@ -119,7 +168,7 @@
       if (res.ok) {
         document.getElementById('loginView').style.display = 'none';
         document.getElementById('adminView').style.display = 'block';
-        loadData();
+        startAutoRefresh();
       } else {
         const error = await res.json();
         alert(error.error || 'No se pudo iniciar sesión');
@@ -131,31 +180,62 @@
       location.reload();
     }
 
-    async function loadData() {
-      const [pRes, oRes] = await Promise.all([
-        fetch('/api/admin/products'),
-        fetch('/api/admin/orders')
-      ]);
-      const pData = await pRes.json();
-      const oData = await oRes.json();
-      renderProducts(pData.products || []);
-      renderOrders(oData.orders || []);
+    async function refreshData() {
+      if (dataRefreshInProgress) return;
+      dataRefreshInProgress = true;
+      const status = document.getElementById('refreshStatus');
+      try {
+        const [pRes, oRes] = await Promise.all([
+          fetch('/api/admin/products', { cache: 'no-store' }),
+          fetch('/api/admin/orders', { cache: 'no-store' })
+        ]);
+        if (!pRes.ok || !oRes.ok) throw new Error('No se pudieron cargar productos y solicitudes.');
+        const [pData, oData] = await Promise.all([pRes.json(), oRes.json()]);
+        const products = pData.products || [];
+        const orders = oData.orders || [];
+        const productsSnapshot = JSON.stringify(products);
+        const ordersSnapshot = JSON.stringify(orders);
+        if (productsSnapshot !== lastProductsSnapshot) {
+          renderProducts(products);
+          lastProductsSnapshot = productsSnapshot;
+        }
+        if (ordersSnapshot !== lastOrdersSnapshot) {
+          renderOrders(orders);
+          lastOrdersSnapshot = ordersSnapshot;
+        }
+        status.textContent = `En vivo · revisado ${new Date().toLocaleTimeString()}`;
+        status.title = '';
+        status.classList.remove('error');
+      } catch (error) {
+        console.error('No se pudo actualizar el panel de gestión:', error);
+        status.textContent = 'No se pudo actualizar; reintentando…';
+        status.title = error.message;
+        status.classList.add('error');
+      } finally {
+        dataRefreshInProgress = false;
+      }
+    }
+
+    function startAutoRefresh() {
+      if (refreshInterval) return;
+      refreshData();
+      refreshInterval = setInterval(refreshData, 5000);
     }
 
     function renderProducts(products) {
       const tbody = document.getElementById('productsTable');
       if (!products.length) {
-        tbody.innerHTML = '<tr><td colspan="4" style="color: #94a3b8;">No hay productos.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" class="muted">No hay productos.</td></tr>';
         return;
       }
       tbody.innerHTML = products.map(p => `
         <tr>
-          <td><strong>${escapeHtml(p.name)}</strong><br><small style="color:#94a3b8;">${escapeHtml(p.description || '')}</small></td>
+          <td><strong>${escapeHtml(p.name)}</strong><br><small class="product-description">${escapeHtml(p.description || '')}</small></td>
           <td>$${p.price.toFixed(2)}</td>
           <td><strong>${p.stock}</strong></td>
-          <td>
-            <button onclick="quickStock('${p.id}', ${p.stock + 5})" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; background: #0d9488;">+5 Stock</button>
-            <button onclick="quickStock('${p.id}', Math.max(0, ${p.stock - 5}))" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; background: #b45309;">-5 Stock</button>
+          <td class="stock-actions">
+            <button class="secondary-button" onclick="quickStock('${p.id}', ${p.stock + 5})">+5 Stock</button>
+            <button class="warning-button" onclick="quickStock('${p.id}', Math.max(0, ${p.stock - 5}))">-5 Stock</button>
           </td>
         </tr>
       `).join('');
@@ -170,7 +250,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: p.id, name: p.name, description: p.description, price: p.price, stock: newStock })
       });
-      loadData();
+      refreshData();
     }
 
     document.getElementById('productForm').onsubmit = async (e) => {
@@ -187,7 +267,7 @@
         document.getElementById('pName').value = '';
         document.getElementById('pPrice').value = '';
         document.getElementById('pStock').value = '';
-        loadData();
+        refreshData();
       } else {
         const err = await res.json();
         alert(err.error || 'Error al guardar');
@@ -197,7 +277,7 @@
     function renderOrders(orders) {
       const tbody = document.getElementById('ordersTable');
       if (!orders.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="color: #94a3b8;">No hay pedidos todavía.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="muted">No hay pedidos todavía.</td></tr>';
         return;
       }
       const statusLabels = { new: 'Nueva', processing: 'En gestión', paid: 'Pagada', cancelled: 'Cancelada' };
@@ -209,9 +289,9 @@
           <td>$${o.total.toFixed(2)}</td>
           <td><span class="badge ${o.status}">${statusLabels[o.status] || escapeHtml(o.status)}</span></td>
           <td>
-            ${o.status === 'new' ? `<button onclick="updateOrderStatus('${o.id}', 'processing')" style="background: #0284c7; padding: 0.3rem 0.6rem; font-size: 0.8rem; margin-right: 0.3rem;">Tomar solicitud</button>` : ''}
-            ${o.status === 'processing' ? `<button onclick="updateOrderStatus('${o.id}', 'paid')" style="background: #22c55e; padding: 0.3rem 0.6rem; font-size: 0.8rem; margin-right: 0.3rem;">Marcar pagada</button>` : ''}
-            ${o.status !== 'cancelled' ? `<button onclick="updateOrderStatus('${o.id}', 'cancelled')" style="background: #ef4444; padding: 0.3rem 0.6rem; font-size: 0.8rem;">Cancelar y liberar stock</button>` : ''}
+            ${o.status === 'new' ? `<button onclick="updateOrderStatus('${o.id}', 'processing')">Tomar solicitud</button>` : ''}
+            ${o.status === 'processing' ? `<button class="success-button" onclick="updateOrderStatus('${o.id}', 'paid')">Marcar pagada</button>` : ''}
+            ${o.status !== 'cancelled' ? `<button class="danger-button" onclick="updateOrderStatus('${o.id}', 'cancelled')">Cancelar y liberar stock</button>` : ''}
           </td>
         </tr>
       `).join('');
@@ -224,7 +304,7 @@
         body: JSON.stringify({ status })
       });
       if (res.ok) {
-        loadData();
+        refreshData();
       } else {
         const err = await res.json();
         alert(err.error || 'Error al actualizar');
@@ -234,6 +314,10 @@
     function escapeHtml(str) {
       return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && document.getElementById('adminView').style.display !== 'none') refreshData();
+    });
 
     checkAuth();
   </script>
