@@ -1,0 +1,20 @@
+{
+  "name": "inventory-bot",
+  "version": "0.1.0",
+  "description": "QR-code inventory bot: stock levels, guest cart, purchases that reduce live stock, order management (complete/cancel).",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --env-file-if-exists=.env --watch src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "express": "^4.22.3"
+  }
+}

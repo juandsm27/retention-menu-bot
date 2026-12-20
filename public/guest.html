@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tienda e Inventario</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, sans-serif; color-scheme: light dark; background: #0f172a; color: #f8fafc; }
+    body { margin: 0; padding: 0; display: flex; flex-direction: column; min-height: 100vh; }
+    header { background: #1e293b; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .main { display: grid; grid-template-columns: 1fr 360px; gap: 2rem; padding: 2rem; max-width: 1200px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+    @media (max-width: 860px) { .main { grid-template-columns: 1fr; padding: 1rem; } }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between; }
+    .card h3 { margin: 0 0 0.5rem 0; font-size: 1.1rem; }
+    .card p { margin: 0 0 1rem 0; color: #94a3b8; font-size: 0.9rem; }
+    .meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .price { font-weight: bold; font-size: 1.1rem; color: #38bdf8; }
+    .stock { font-size: 0.85rem; padding: 0.25rem 0.5rem; border-radius: 99px; background: #334155; }
+    .stock.low { background: #7f1d1d; color: #fca5a5; }
+    button { background: #3b82f6; color: white; border: none; padding: 0.6rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+    button:hover { background: #2563eb; }
+    button:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+    .cart { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.5rem; height: fit-content; position: sticky; top: 2rem; }
+    .cart h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid #334155; padding-bottom: 0.75rem; }
+    .cart-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; font-size: 0.95rem; }
+    .total { font-size: 1.1rem; font-weight: bold; margin: 1rem 0; border-top: 1px solid #334155; padding-top: 0.75rem; display: flex; justify-content: space-between; }
+    input[type="text"] { width: 100%; padding: 0.6rem; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; box-sizing: border-box; margin-bottom: 1rem; }
+    .toast { position: fixed; bottom: 2rem; right: 2rem; background: #22c55e; color: #0f172a; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: bold; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📦 Catálogo e Inventario en Vivo</h1>
+    <a href="/admin" style="color: #38bdf8; text-decoration: none; font-size: 0.9rem;">Panel de Administración →</a>
+  </header>
+
+  <div class="main">
+    <section>
+      <h2>Productos Disponibles</h2>
+      <div id="productsGrid" class="grid">Cargando inventario...</div>
+    </section>
+
+    <aside class="cart">
+      <h2>Tu Carrito</h2>
+      <div id="cartItems" style="color: #94a3b8; margin-bottom: 1rem;">El carrito está vacío</div>
+      <div id="cartCheckout" style="display: none;">
+        <div class="total"><span>Total:</span> <span id="cartTotal">$0.00</span></div>
+        <label style="font-size: 0.85rem; color: #94a3b8; display: block; margin-bottom: 0.3rem;">Tu Nombre:</label>
+        <input type="text" id="customerName" placeholder="Ej. Juan Pérez">
+        <button id="checkoutBtn" style="width: 100%;">Comprar y Reducir Stock</button>
+      </div>
+    </aside>
+  </div>
+
+  <div id="toast" class="toast">¡Compra realizada con éxito! Stock actualizado.</div>
+
+  <script>
+    let products = [];
+    let cart = {}; // { productId: qty }
+
+    async function loadProducts() {
+      const res = await fetch('/api/products');
+      const data = await res.json();
+      products = data.products || [];
+      render();
+    }
+
+    function render() {
+      const grid = document.getElementById('productsGrid');
+      if (!products.length) {
+        grid.innerHTML = '<p style="color: #94a3b8;">No hay productos en el inventario.</p>';
+        return;
+      }
+      grid.innerHTML = products.map(p => `
+        <div class="card">
+          <div>
+            <h3>${escapeHtml(p.name)}</h3>
+            <p>${escapeHtml(p.description || '')}</p>
+          </div>
+          <div>
+            <div class="meta">
+              <span class="price">$${p.price.toFixed(2)}</span>
+              <span class="stock ${p.stock <= 3 ? 'low' : ''}">Stock: ${p.stock}</span>
+            </div>
+            <button onclick="addToCart('${p.id}')" ${p.stock <= 0 ? 'disabled' : ''}>
+              ${p.stock > 0 ? 'Agregar al carrito' : 'Agotado'}
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      renderCart();
+    }
+
+    function addToCart(id) {
+      const p = products.find(x => x.id === id);
+      if (!p || p.stock <= 0) return;
+      const current = cart[id] || 0;
+      if (current + 1 > p.stock) {
+        alert('No puedes agregar más de la cantidad en stock disponible.');
+        return;
+      }
+      cart[id] = current + 1;
+      renderCart();
+    }
+
+    function removeFromCart(id) {
+      delete cart[id];
+      renderCart();
+    }
+
+    function changeQty(id, delta) {
+      const p = products.find(x => x.id === id);
+      const current = cart[id] || 0;
+      const next = current + delta;
+      if (next <= 0) {
+        delete cart[id];
+      } else if (next > p.stock) {
+        alert('Stock máximo alcanzado.');
+        return;
+      } else {
+        cart[id] = next;
+      }
+      renderCart();
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cartItems');
+      const checkoutBox = document.getElementById('cartCheckout');
+      const ids = Object.keys(cart);
+      if (!ids.length) {
+        container.innerHTML = 'El carrito está vacío';
+        checkoutBox.style.display = 'none';
+        return;
+      }
+      checkoutBox.style.display = 'block';
+      let total = 0;
+      container.innerHTML = ids.map(id => {
+        const p = products.find(x => x.id === id);
+        const qty = cart[id];
+        if (!p) return '';
+        const sub = p.price * qty;
+        total += sub;
+        return `
+          <div class="cart-item">
+            <div>
+              <strong>${escapeHtml(p.name)}</strong><br>
+              <small>$${p.price.toFixed(2)} x ${qty}</small>
+            </div>
+            <div style="display: flex; gap: 0.4rem; align-items: center;">
+              <button onclick="changeQty('${id}', -1)" style="padding: 0.2rem 0.5rem; font-size: 0.8rem;">-</button>
+              <span>${qty}</span>
+              <button onclick="changeQty('${id}', 1)" style="padding: 0.2rem 0.5rem; font-size: 0.8rem;">+</button>
+              <button onclick="removeFromCart('${id}')" style="background: #ef4444; padding: 0.2rem 0.5rem; font-size: 0.8rem;">x</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('cartTotal').textContent = '$' + total.toFixed(2);
+    }
+
+    document.getElementById('checkoutBtn').onclick = async () => {
+      const name = document.getElementById('customerName').value.trim() || 'Invitado';
+      const items = Object.entries(cart).map(([id, qty]) => ({ id, qty }));
+      if (!items.length) return;
+
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, items })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Error al procesar la compra');
+        return;
+      }
+
+      cart = {};
+      document.getElementById('customerName').value = '';
+      showToast();
+      loadProducts();
+    };
+
+    function showToast() {
+      const t = document.getElementById('toast');
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 3500);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    loadProducts();
+  </script>
+</body>
+</html>

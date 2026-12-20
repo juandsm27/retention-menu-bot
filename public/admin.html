@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de Administración - Inventario</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, sans-serif; color-scheme: light dark; background: #0f172a; color: #f8fafc; }
+    body { margin: 0; padding: 0; }
+    header { background: #1e293b; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .container { max-width: 1000px; margin: 2rem auto; padding: 0 1rem; box-sizing: border-box; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; }
+    button { background: #3b82f6; color: white; border: none; padding: 0.5rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #2563eb; }
+    input, textarea { width: 100%; padding: 0.6rem; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; box-sizing: border-box; margin-bottom: 0.75rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { text-align: left; padding: 0.75rem; border-bottom: 1px solid #334155; font-size: 0.9rem; }
+    th { color: #94a3b8; }
+    .badge { padding: 0.2rem 0.5rem; border-radius: 99px; font-size: 0.75rem; font-weight: bold; }
+    .badge.new { background: #eab308; color: #0f172a; }
+    .badge.completed { background: #22c55e; color: #0f172a; }
+    .badge.cancelled { background: #ef4444; color: white; }
+    .login-box { max-width: 400px; margin: 6rem auto; }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="container login-box card">
+    <h2>Acceso Administrador</h2>
+    <p style="color: #94a3b8; font-size: 0.9rem;">Contraseña por defecto: <code>admin</code> (configurable vía <code>ADMIN_PASSWORD</code>)</p>
+    <form id="loginForm">
+      <input type="password" id="passwordIn" placeholder="Contraseña" required>
+      <button type="submit" style="width: 100%;">Entrar</button>
+    </form>
+  </div>
+
+  <div id="adminView" style="display: none;">
+    <header>
+      <h1>Gestión de Inventario y Pedidos</h1>
+      <div>
+        <a href="/" target="_blank" style="color: #38bdf8; text-decoration: none; margin-right: 1.5rem;">Ver Tienda ↗</a>
+        <button onclick="logout()" style="background: #ef4444; padding: 0.4rem 0.8rem; font-size: 0.85rem;">Salir</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="card">
+        <h2>Pedidos Recientes</h2>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Cliente</th>
+                <th>Artículos</th>
+                <th>Total</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTable"><tr><td colspan="6" style="color: #94a3b8;">Cargando pedidos...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Inventario de Productos</h2>
+        <form id="productForm" style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 0.75rem; align-items: end; margin-bottom: 1rem;">
+          <div>
+            <label style="font-size: 0.8rem; color: #94a3b8;">Nombre y descripción</label>
+            <input type="text" id="pName" placeholder="Nombre del producto" required style="margin:0;">
+          </div>
+          <div>
+            <label style="font-size: 0.8rem; color: #94a3b8;">Precio ($)</label>
+            <input type="number" id="pPrice" step="0.01" min="0" placeholder="0.00" required style="margin:0;">
+          </div>
+          <div>
+            <label style="font-size: 0.8rem; color: #94a3b8;">Stock inicial</label>
+            <input type="number" id="pStock" min="0" placeholder="10" required style="margin:0;">
+          </div>
+          <button type="submit">Agregar</button>
+        </form>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Precio</th>
+              <th>Stock Actual</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="productsTable"><tr><td colspan="4" style="color: #94a3b8;">Cargando productos...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function checkAuth() {
+      const res = await fetch('/api/admin/products');
+      if (res.ok) {
+        document.getElementById('loginView').style.display = 'none';
+        document.getElementById('adminView').style.display = 'block';
+        loadData();
+      }
+    }
+
+    document.getElementById('loginForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const password = document.getElementById('passwordIn').value;
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      });
+      if (res.ok) {
+        document.getElementById('loginView').style.display = 'none';
+        document.getElementById('adminView').style.display = 'block';
+        loadData();
+      } else {
+        alert('Contraseña incorrecta');
+      }
+    };
+
+    async function logout() {
+      await fetch('/api/admin/logout', { method: 'POST' });
+      location.reload();
+    }
+
+    async function loadData() {
+      const [pRes, oRes] = await Promise.all([
+        fetch('/api/admin/products'),
+        fetch('/api/admin/orders')
+      ]);
+      const pData = await pRes.json();
+      const oData = await oRes.json();
+      renderProducts(pData.products || []);
+      renderOrders(oData.orders || []);
+    }
+
+    function renderProducts(products) {
+      const tbody = document.getElementById('productsTable');
+      if (!products.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="color: #94a3b8;">No hay productos.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = products.map(p => `
+        <tr>
+          <td><strong>${escapeHtml(p.name)}</strong><br><small style="color:#94a3b8;">${escapeHtml(p.description || '')}</small></td>
+          <td>$${p.price.toFixed(2)}</td>
+          <td><strong>${p.stock}</strong></td>
+          <td>
+            <button onclick="quickStock('${p.id}', ${p.stock + 5})" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; background: #0d9488;">+5 Stock</button>
+            <button onclick="quickStock('${p.id}', Math.max(0, ${p.stock - 5}))" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; background: #b45309;">-5 Stock</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function quickStock(id, newStock) {
+      const pList = await (await fetch('/api/admin/products')).json();
+      const p = (pList.products || []).find(x => x.id === id);
+      if (!p) return;
+      await fetch('/api/admin/products', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: p.id, name: p.name, description: p.description, price: p.price, stock: newStock })
+      });
+      loadData();
+    }
+
+    document.getElementById('productForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('pName').value;
+      const price = parseFloat(document.getElementById('pPrice').value);
+      const stock = parseInt(document.getElementById('pStock').value, 10);
+      const res = await fetch('/api/admin/products', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, price, stock })
+      });
+      if (res.ok) {
+        document.getElementById('pName').value = '';
+        document.getElementById('pPrice').value = '';
+        document.getElementById('pStock').value = '';
+        loadData();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Error al guardar');
+      }
+    };
+
+    function renderOrders(orders) {
+      const tbody = document.getElementById('ordersTable');
+      if (!orders.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color: #94a3b8;">No hay pedidos todavía.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = orders.slice().reverse().map(o => `
+        <tr>
+          <td><strong>#${o.number}</strong></td>
+          <td>${escapeHtml(o.customerName)}</td>
+          <td>${o.items.map(i => `${i.qty}x ${escapeHtml(i.name)}`).join(', ')}</td>
+          <td>$${o.total.toFixed(2)}</td>
+          <td><span class="badge ${o.status}">${o.status}</span></td>
+          <td>
+            ${o.status !== 'completed' ? `<button onclick="updateOrderStatus('${o.id}', 'completed')" style="background: #22c55e; padding: 0.3rem 0.6rem; font-size: 0.8rem; margin-right: 0.3rem;">Completar</button>` : ''}
+            ${o.status !== 'cancelled' ? `<button onclick="updateOrderStatus('${o.id}', 'cancelled')" style="background: #ef4444; padding: 0.3rem 0.6rem; font-size: 0.8rem;">Cancelar (Devolver Stock)</button>` : ''}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function updateOrderStatus(id, status) {
+      const res = await fetch(`/api/admin/orders/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      if (res.ok) {
+        loadData();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Error al actualizar');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    checkAuth();
+  </script>
+</body>
+</html>
