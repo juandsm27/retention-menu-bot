@@ -121,7 +121,8 @@
         document.getElementById('adminView').style.display = 'block';
         loadData();
       } else {
-        alert('Contraseña incorrecta');
+        const error = await res.json();
+        alert(error.error || 'No se pudo iniciar sesión');
       }
     };
 

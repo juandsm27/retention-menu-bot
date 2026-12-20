@@ -35,6 +35,34 @@ test('buyer requests reserve stock until management cancels them', async t => {
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie').split(';')[0];
 
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    const productionLogin = await fetch(`${baseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: 'test-password' }),
+    });
+    assert.match(productionLogin.headers.get('set-cookie'), /; Secure(?:;|$)/);
+
+    const previousPassword = process.env.ADMIN_PASSWORD;
+    delete process.env.ADMIN_PASSWORD;
+    try {
+      const missingPassword = await fetch(`${baseUrl}/api/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: 'admin' }),
+      });
+      assert.equal(missingPassword.status, 503);
+    } finally {
+      if (previousPassword === undefined) delete process.env.ADMIN_PASSWORD;
+      else process.env.ADMIN_PASSWORD = previousPassword;
+    }
+  } finally {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+  }
+
   const initialInventory = await (await fetch(`${baseUrl}/api/products`)).json();
   const product = initialInventory.products[0];
   const request = await fetch(`${baseUrl}/api/orders`, {

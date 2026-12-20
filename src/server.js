@@ -76,16 +76,20 @@ function createApp() {
     next();
   }
   function setCookie(res, token) {
-    res.setHeader('Set-Cookie', `${COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400000}`);
+    const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+    res.setHeader('Set-Cookie', `${COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400000}${secure}`);
   }
 
-  // Admin secret (simple password check, same idea as the menu bot's restaurant passwords).
+  // Keep the convenience password for local demos, but require an explicit secret in production.
   function adminPasswordOk(pw) {
-    const expected = process.env.ADMIN_PASSWORD || 'admin';
+    const expected = process.env.ADMIN_PASSWORD || (process.env.NODE_ENV === 'production' ? '' : 'admin');
     return String(pw || '') === expected;
   }
 
   app.post('/api/admin/login', (req, res) => {
+    if (process.env.NODE_ENV === 'production' && !process.env.ADMIN_PASSWORD) {
+      return bad(res, 'Configura ADMIN_PASSWORD antes de habilitar el acceso de gestión', 503);
+    }
     if (!adminPasswordOk(req.body.password)) return res.status(401).json({ error: 'Contraseña incorrecta' });
     // Sign a token with the db secret so it can't be forged.
     setCookie(res, U.sign({ a: 'admin' }, db.meta.secret));
