@@ -10,14 +10,32 @@ const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, '..', 'data', 'd
 const EMPTY = () => ({
   products: [],
   orders: [],
+  meta: { secret: crypto.randomBytes(32).toString('hex') },
 });
 
 let db;
 function load() {
+  let changed = false;
   if (fs.existsSync(DATA_FILE)) {
     db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     const base = EMPTY();
-    for (const k of Object.keys(base)) if (db[k] === undefined) db[k] = base[k];
+    for (const k of Object.keys(base)) {
+      if (db[k] === undefined) {
+        db[k] = base[k];
+        changed = true;
+      }
+    }
+    if (!db.meta || typeof db.meta.secret !== 'string' || !db.meta.secret) {
+      db.meta = base.meta;
+      changed = true;
+    }
+    for (const order of db.orders) {
+      if (order.status === 'completed') {
+        order.status = 'paid';
+        changed = true;
+      }
+    }
+    if (changed) saveNow();
   } else {
     db = EMPTY();
     saveNow();

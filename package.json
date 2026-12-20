@@ -1,7 +1,7 @@
 {
   "name": "inventory-bot",
   "version": "0.1.0",
-  "description": "QR-code inventory bot: stock levels, guest cart, purchases that reduce live stock, order management (complete/cancel).",
+  "description": "Restaurant inventory demo: live available stock, buyer requests, and management workflow to take, mark paid, or cancel requests.",
   "main": "src/server.js",
   "type": "commonjs",
   "scripts": {

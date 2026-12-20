@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tienda e Inventario</title>
+  <title>Inventario para compradores</title>
   <style>
     :root { font-family: system-ui, -apple-system, sans-serif; color-scheme: light dark; background: #0f172a; color: #f8fafc; }
     body { margin: 0; padding: 0; display: flex; flex-direction: column; min-height: 100vh; }
@@ -32,29 +32,30 @@
 </head>
 <body>
   <header>
-    <h1>📦 Catálogo e Inventario en Vivo</h1>
+    <h1>📦 Inventario para compradores</h1>
     <a href="/admin" style="color: #38bdf8; text-decoration: none; font-size: 0.9rem;">Panel de Administración →</a>
   </header>
 
   <div class="main">
     <section>
-      <h2>Productos Disponibles</h2>
+      <h2>Inventario disponible</h2>
       <div id="productsGrid" class="grid">Cargando inventario...</div>
     </section>
 
     <aside class="cart">
-      <h2>Tu Carrito</h2>
-      <div id="cartItems" style="color: #94a3b8; margin-bottom: 1rem;">El carrito está vacío</div>
+      <h2>Tu solicitud</h2>
+      <div id="cartItems" style="color: #94a3b8; margin-bottom: 1rem;">Aún no agregas productos</div>
       <div id="cartCheckout" style="display: none;">
-        <div class="total"><span>Total:</span> <span id="cartTotal">$0.00</span></div>
-        <label style="font-size: 0.85rem; color: #94a3b8; display: block; margin-bottom: 0.3rem;">Tu Nombre:</label>
-        <input type="text" id="customerName" placeholder="Ej. Juan Pérez">
-        <button id="checkoutBtn" style="width: 100%;">Comprar y Reducir Stock</button>
+        <div class="total"><span>Total estimado:</span> <span id="cartTotal">$0.00</span></div>
+        <label style="font-size: 0.85rem; color: #94a3b8; display: block; margin-bottom: 0.3rem;">Comprador o empresa:</label>
+        <input type="text" id="customerName" placeholder="Ej. Restaurante Central">
+        <button id="checkoutBtn" style="width: 100%;">Enviar solicitud</button>
+        <small style="display:block; color:#94a3b8; margin-top:.75rem;">El stock se reserva al enviar. Gestión confirmará el pago.</small>
       </div>
     </aside>
   </div>
 
-  <div id="toast" class="toast">¡Compra realizada con éxito! Stock actualizado.</div>
+  <div id="toast" class="toast">Solicitud enviada. Stock reservado.</div>
 
   <script>
     let products = [];
@@ -62,6 +63,7 @@
 
     async function loadProducts() {
       const res = await fetch('/api/products');
+      if (!res.ok) throw new Error('No se pudo cargar el inventario');
       const data = await res.json();
       products = data.products || [];
       render();
@@ -82,10 +84,10 @@
           <div>
             <div class="meta">
               <span class="price">$${p.price.toFixed(2)}</span>
-              <span class="stock ${p.stock <= 3 ? 'low' : ''}">Stock: ${p.stock}</span>
+              <span class="stock ${p.stock <= 3 ? 'low' : ''}">Disponibles: ${p.stock}</span>
             </div>
             <button onclick="addToCart('${p.id}')" ${p.stock <= 0 ? 'disabled' : ''}>
-              ${p.stock > 0 ? 'Agregar al carrito' : 'Agotado'}
+              ${p.stock > 0 ? 'Agregar a solicitud' : 'Sin disponibilidad'}
             </button>
           </div>
         </div>
@@ -131,7 +133,7 @@
       const checkoutBox = document.getElementById('cartCheckout');
       const ids = Object.keys(cart);
       if (!ids.length) {
-        container.innerHTML = 'El carrito está vacío';
+        container.innerHTML = 'Aún no agregas productos';
         checkoutBox.style.display = 'none';
         return;
       }
@@ -161,30 +163,44 @@
       document.getElementById('cartTotal').textContent = '$' + total.toFixed(2);
     }
 
-    document.getElementById('checkoutBtn').onclick = async () => {
+    document.getElementById('checkoutBtn').onclick = async (event) => {
       const name = document.getElementById('customerName').value.trim() || 'Invitado';
       const items = Object.entries(cart).map(([id, qty]) => ({ id, qty }));
       if (!items.length) return;
 
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, items })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || 'Error al procesar la compra');
-        return;
-      }
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, items })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || 'No se pudo enviar la solicitud');
+          loadProducts().catch(error => {
+            document.getElementById('productsGrid').textContent = error.message;
+          });
+          return;
+        }
 
-      cart = {};
-      document.getElementById('customerName').value = '';
-      showToast();
-      loadProducts();
+        cart = {};
+        document.getElementById('customerName').value = '';
+        showToast(`Solicitud #${data.order.number} enviada. Stock reservado.`);
+        loadProducts().catch(error => {
+          document.getElementById('productsGrid').textContent = `Solicitud creada, pero ${error.message.toLowerCase()}.`;
+        });
+      } catch (error) {
+        alert(error.message || 'No se pudo enviar la solicitud');
+      } finally {
+        button.disabled = false;
+      }
     };
 
-    function showToast() {
+    function showToast(message) {
       const t = document.getElementById('toast');
+      t.textContent = message;
       t.style.display = 'block';
       setTimeout(() => { t.style.display = 'none'; }, 3500);
     }
@@ -193,7 +209,9 @@
       return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    loadProducts();
+    loadProducts().catch(error => {
+      document.getElementById('productsGrid').textContent = error.message;
+    });
   </script>
 </body>
 </html>

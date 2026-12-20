@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Panel de Administración - Inventario</title>
+  <title>Gestión de solicitudes - Inventario</title>
   <style>
     :root { font-family: system-ui, -apple-system, sans-serif; color-scheme: light dark; background: #0f172a; color: #f8fafc; }
     body { margin: 0; padding: 0; }
@@ -19,14 +19,15 @@
     th { color: #94a3b8; }
     .badge { padding: 0.2rem 0.5rem; border-radius: 99px; font-size: 0.75rem; font-weight: bold; }
     .badge.new { background: #eab308; color: #0f172a; }
-    .badge.completed { background: #22c55e; color: #0f172a; }
+    .badge.processing { background: #38bdf8; color: #0f172a; }
+    .badge.paid { background: #22c55e; color: #0f172a; }
     .badge.cancelled { background: #ef4444; color: white; }
     .login-box { max-width: 400px; margin: 6rem auto; }
   </style>
 </head>
 <body>
   <div id="loginView" class="container login-box card">
-    <h2>Acceso Administrador</h2>
+    <h2>Acceso de gestión</h2>
     <p style="color: #94a3b8; font-size: 0.9rem;">Contraseña por defecto: <code>admin</code> (configurable vía <code>ADMIN_PASSWORD</code>)</p>
     <form id="loginForm">
       <input type="password" id="passwordIn" placeholder="Contraseña" required>
@@ -36,24 +37,25 @@
 
   <div id="adminView" style="display: none;">
     <header>
-      <h1>Gestión de Inventario y Pedidos</h1>
+      <h1>Gestión de inventario y solicitudes</h1>
       <div>
-        <a href="/" target="_blank" style="color: #38bdf8; text-decoration: none; margin-right: 1.5rem;">Ver Tienda ↗</a>
+        <a href="/" target="_blank" style="color: #38bdf8; text-decoration: none; margin-right: 1.5rem;">Ver inventario ↗</a>
         <button onclick="logout()" style="background: #ef4444; padding: 0.4rem 0.8rem; font-size: 0.85rem;">Salir</button>
       </div>
     </header>
 
     <div class="container">
       <div class="card">
-        <h2>Pedidos Recientes</h2>
+        <h2>Solicitudes de compradores</h2>
+        <p style="color:#94a3b8; font-size:.9rem;">Toma una solicitud para gestionarla y márcala como pagada cuando recibas el pago. Cancelarla libera el stock reservado.</p>
         <div style="overflow-x: auto;">
           <table>
             <thead>
               <tr>
                 <th>#</th>
-                <th>Cliente</th>
-                <th>Artículos</th>
-                <th>Total</th>
+                <th>Comprador</th>
+                <th>Productos solicitados</th>
+                <th>Total estimado</th>
                 <th>Estado</th>
                 <th>Acciones</th>
               </tr>
@@ -64,7 +66,7 @@
       </div>
 
       <div class="card">
-        <h2>Inventario de Productos</h2>
+        <h2>Productos y stock</h2>
         <form id="productForm" style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 0.75rem; align-items: end; margin-bottom: 1rem;">
           <div>
             <label style="font-size: 0.8rem; color: #94a3b8;">Nombre y descripción</label>
@@ -86,7 +88,7 @@
             <tr>
               <th>Producto</th>
               <th>Precio</th>
-              <th>Stock Actual</th>
+              <th>Disponible</th>
               <th>Acciones</th>
             </tr>
           </thead>
@@ -197,16 +199,18 @@
         tbody.innerHTML = '<tr><td colspan="6" style="color: #94a3b8;">No hay pedidos todavía.</td></tr>';
         return;
       }
+      const statusLabels = { new: 'Nueva', processing: 'En gestión', paid: 'Pagada', cancelled: 'Cancelada' };
       tbody.innerHTML = orders.slice().reverse().map(o => `
         <tr>
           <td><strong>#${o.number}</strong></td>
           <td>${escapeHtml(o.customerName)}</td>
           <td>${o.items.map(i => `${i.qty}x ${escapeHtml(i.name)}`).join(', ')}</td>
           <td>$${o.total.toFixed(2)}</td>
-          <td><span class="badge ${o.status}">${o.status}</span></td>
+          <td><span class="badge ${o.status}">${statusLabels[o.status] || escapeHtml(o.status)}</span></td>
           <td>
-            ${o.status !== 'completed' ? `<button onclick="updateOrderStatus('${o.id}', 'completed')" style="background: #22c55e; padding: 0.3rem 0.6rem; font-size: 0.8rem; margin-right: 0.3rem;">Completar</button>` : ''}
-            ${o.status !== 'cancelled' ? `<button onclick="updateOrderStatus('${o.id}', 'cancelled')" style="background: #ef4444; padding: 0.3rem 0.6rem; font-size: 0.8rem;">Cancelar (Devolver Stock)</button>` : ''}
+            ${o.status === 'new' ? `<button onclick="updateOrderStatus('${o.id}', 'processing')" style="background: #0284c7; padding: 0.3rem 0.6rem; font-size: 0.8rem; margin-right: 0.3rem;">Tomar solicitud</button>` : ''}
+            ${o.status === 'processing' ? `<button onclick="updateOrderStatus('${o.id}', 'paid')" style="background: #22c55e; padding: 0.3rem 0.6rem; font-size: 0.8rem; margin-right: 0.3rem;">Marcar pagada</button>` : ''}
+            ${o.status !== 'cancelled' ? `<button onclick="updateOrderStatus('${o.id}', 'cancelled')" style="background: #ef4444; padding: 0.3rem 0.6rem; font-size: 0.8rem;">Cancelar y liberar stock</button>` : ''}
           </td>
         </tr>
       `).join('');

@@ -28,4 +28,4 @@ function parseMoney(value) {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
 }
 
-module.exports = { newId, money, parseMoney };
+module.exports = { newId, sign, unsign, money, parseMoney };

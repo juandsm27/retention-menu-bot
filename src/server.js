@@ -22,15 +22,16 @@ function createApp() {
 
   const app = express();
   app.use(express.json({ limit: '2mb' }));
-  const page = file => (req, res) => res.sendFile(path.join(__dirname, '..', 'public', file));
   const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 
   // ---------- Guest side ----------
   app.get('/', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'guest.html')));
+  app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'admin.html')));
   app.get('/api/products', (req, res) => res.json({ products: db.products }));
 
   app.post('/api/orders', (req, res) => {
-    const items = Array.isArray(req.body.items) ? req.body.items : [];
+    const body = req.body || {};
+    const items = Array.isArray(body.items) ? body.items : [];
     if (!items.length) return bad(res, 'El pedido está vacío');
     // Validate and combine repeated ids before touching stock.
     const byId = new Map();
@@ -52,9 +53,9 @@ function createApp() {
     }
     const total = Math.round(orderItems.reduce((a, l) => a + l.price * l.qty, 0) * 100) / 100;
     const order = {
-      id: U.newId('ord'), number: db.orders.filter(o => o.status !== 'cancelled').length + 1,
+      id: U.newId('ord'), number: db.orders.length + 1,
       items: orderItems, total, status: 'new',
-      customerName: String(req.body.name || '').trim().slice(0, 60) || 'Invitado',
+      customerName: String(body.name || '').trim().slice(0, 60) || 'Invitado',
       createdAt: new Date().toISOString(),
     };
     for (const l of orderItems) {
@@ -63,7 +64,7 @@ function createApp() {
     }
     db.orders.push(order);
     store.save();
-    res.json({ order: { id: order.id, number: order.number, total, items: orderItems, customerName: order.customerName } });
+    res.json({ order: { id: order.id, number: order.number, total, items: orderItems, customerName: order.customerName, status: order.status } });
   });
 
   // ---------- Admin ----------
@@ -124,10 +125,16 @@ function createApp() {
   app.patch('/api/admin/orders/:id', auth, (req, res) => {
     const o = db.orders.find(o => o.id === req.params.id);
     if (!o) return bad(res, 'Pedido no encontrado', 404);
-    const status = String(req.body.status || '');
-    if (status !== 'completed' && status !== 'cancelled') return bad(res, 'Estado desconocido (usa completed o cancelled)');
-    if (status === o.status) return bad(res, 'Ese estado ya está');
-    // Cancelled: add back the stock that the purchase took.
+    const status = String((req.body || {}).status || '');
+    const transitions = {
+      new: ['processing', 'cancelled'],
+      processing: ['paid', 'cancelled'],
+      paid: ['cancelled'],
+      cancelled: [],
+    };
+    if (!transitions[o.status] || !transitions[o.status].includes(status)) {
+      return bad(res, `No se puede cambiar de ${o.status} a ${status || 'ese estado'}`);
+    }
     if (status === 'cancelled') {
       for (const it of o.items) {
         const p = db.products.find(p => p.id === it.id);
