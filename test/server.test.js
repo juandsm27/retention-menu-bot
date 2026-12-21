@@ -10,7 +10,20 @@ const dataFile = path.join(dataDirectory, 'db.json');
 process.env.DATA_FILE = dataFile;
 process.env.ADMIN_PASSWORD = 'test-password';
 fs.writeFileSync(dataFile, JSON.stringify({
-  products: [{ id: 'legacy-food', name: 'Café en grano', price: 18, stock: 7 }],
+  products: [
+    { id: 'legacy-food', name: 'Café en grano', price: 18, stock: 7 },
+    {
+      id: 'old-demo-product',
+      sku: 'BEL-1111-1KG',
+      code: 'Belzona 1111',
+      name: 'Belzona 1111 · Kit de 1 kg',
+      line: 1000,
+      lineName: 'Masillas y revestimientos epoxi',
+      price: null,
+      stock: 7,
+      active: true,
+    },
+  ],
   orders: [{
     id: 'legacy-order',
     number: 1,
@@ -19,7 +32,7 @@ fs.writeFileSync(dataFile, JSON.stringify({
     status: 'paid',
     createdAt: '2026-01-01T00:00:00.000Z',
   }],
-  meta: { secret: 'test-secret' },
+  meta: { secret: 'test-secret', catalogVersion: 1 },
 }));
 
 const { createApp } = require('../src/server');
@@ -108,14 +121,21 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   assert.equal((await updatedPricingTiers.json()).tiers[1].discountPercent, 12);
 
   const migratedProducts = await (await adminFetch('/api/admin/products')).json();
-  assert.equal(migratedProducts.products.length, 36);
-  assert.equal(new Set(migratedProducts.products.map(product => product.line)).size, 9);
-  assert.ok(migratedProducts.products.every(product => product.stock === 0 && product.price === null));
-  assert.ok(migratedProducts.products.some(product => product.sku === 'BEL-1111-1KG'));
-  assert.ok(migratedProducts.products.some(product => product.sku === 'BEL-9121-3KG'));
+  const activeProducts = migratedProducts.products.filter(product => product.active !== false);
+  assert.equal(activeProducts.length, 64);
+  assert.equal(new Set(activeProducts.map(product => product.line)).size, 9);
+  assert.ok(activeProducts.every(product => product.stock === 0 && product.price === null));
+  assert.equal(store.get().meta.catalogVersion, 2);
+  assert.ok(migratedProducts.products.some(product => product.sku === 'MO-BEL-1111-1KG'));
+  assert.ok(migratedProducts.products.some(product => product.sku === 'MO-BEL-9621-KIT-3D'));
+  assert.ok(migratedProducts.products.some(product => product.sku === 'MO-CEMENT-RAPID-FINO-22KG'));
 
   const migratedDb = store.get();
   assert.equal(migratedDb.products.find(product => product.id === 'legacy-food').active, false);
+  const archivedSample = migratedDb.products.find(product => product.id === 'old-demo-product');
+  assert.equal(archivedSample.active, false);
+  assert.equal(archivedSample.price, null);
+  assert.equal(archivedSample.stock, 7);
   assert.equal(migratedDb.orders.find(order => order.id === 'legacy-order').legacy, true);
 
   const registration = await fetch(`${baseUrl}/api/consultants/register`, {
@@ -178,9 +198,11 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
 
   const emptyCatalog = await (await consultantFetch('/api/consultants/products')).json();
   assert.deepEqual(emptyCatalog.products, []);
+  assert.equal(emptyCatalog.series.length, 10);
+  assert.ok(emptyCatalog.series.some(series => series.name === 'Serie Belzona 6000'));
 
-  const targetProduct = migratedProducts.products.find(product => product.sku === 'BEL-1111-1KG');
-  const secondProduct = migratedProducts.products.find(product => product.sku === 'BEL-1111-2KG');
+  const targetProduct = activeProducts.find(product => product.sku === 'MO-BEL-1111-1KG');
+  const secondProduct = activeProducts.find(product => product.sku === 'MO-BEL-1111-2KG');
   const receiptResponse = await adminFetch('/api/admin/receipts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -464,5 +486,33 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
     body: JSON.stringify({ active: true }),
   });
   assert.equal(restoreNewProduct.status, 200);
+
+  const archivedProductPrice = await adminFetch('/api/admin/products/old-demo-product', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ price: 45 }),
+  });
+  assert.equal(archivedProductPrice.status, 200);
+  store.get().orders.push({
+    id: 'archived-product-order',
+    number: 100,
+    consultantId,
+    consultantName: 'María Consultora',
+    companyName: 'Empresa Central',
+    tierId: 'level2',
+    tierName: 'Nivel 2 personalizado',
+    tierDiscountPercent: 12,
+    items: [{ id: 'old-demo-product', sku: 'BEL-1111-1KG', code: 'Belzona 1111', name: 'Belzona 1111 · Kit de 1 kg', qty: 1 }],
+    status: 'accepted',
+    createdAt: '2026-12-01T00:00:00.000Z',
+  });
+  const archivedProductQuote = await adminFetch('/api/admin/orders/archived-product-order', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'issue_quote' }),
+  });
+  assert.equal(archivedProductQuote.status, 200);
+  assert.equal((await archivedProductQuote.json()).order.total, 39.6);
+
   assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 12);
 });

@@ -96,7 +96,10 @@
     .status-line { min-height: 1.4em; margin: 0 0 14px; color: var(--muted); font-size: 13px; }
     .status-line.error { color: var(--danger); }
     .notice { margin: 0 0 14px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 10px; color: var(--accent); }
-    .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 12px; }
+    .products-grid { display: grid; gap: 18px; }
+    .series-group { min-width: 0; }
+    .series-heading { margin-bottom: 10px; color: var(--text); }
+    .series-products { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 12px; }
     .product-card { overflow: hidden; }
     .product-image { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--panel-2); }
     .product-body { padding: 14px; }
@@ -240,8 +243,8 @@
         <div class="catalog-tools">
           <label class="sr-only" for="productSearch">Buscar productos</label>
           <input id="productSearch" type="search" placeholder="Buscar por código o nombre">
-          <label class="sr-only" for="lineFilter">Filtrar por línea</label>
-          <select id="lineFilter"><option value="all">Todas las líneas</option></select>
+          <label class="sr-only" for="lineFilter">Filtrar por serie</label>
+          <select id="lineFilter"><option value="all">Todas las series</option></select>
         </div>
         <p id="inventoryStatus" class="status-line" aria-live="polite">Cargando inventario…</p>
         <p id="portalNotice" class="notice" role="status" hidden></p>
@@ -284,6 +287,7 @@
   <script>
     let consultant = null;
     let products = [];
+    let productSeries = [];
     let orders = [];
     let cart = {};
     let refreshTimer = null;
@@ -383,14 +387,16 @@
         }
         const [productData, orderData] = await Promise.all([responseData(productResponse), responseData(orderResponse)]);
         const nextProducts = productData.products || [];
+        const nextSeries = productData.series || [];
         const nextOrders = orderData.orders || [];
-        const nextProductsSnapshot = JSON.stringify(nextProducts);
+        const nextProductsSnapshot = JSON.stringify({ products: nextProducts, series: nextSeries });
         const nextOrdersSnapshot = JSON.stringify(nextOrders);
         if (nextProductsSnapshot !== productsSnapshot) {
           const nextIds = new Set(nextProducts.map(product => product.id));
           const removed = Object.keys(cart).filter(id => !nextIds.has(id));
           for (const id of removed) delete cart[id];
           products = nextProducts;
+          productSeries = nextSeries;
           productsSnapshot = nextProductsSnapshot;
           renderLineFilter();
           renderProducts();
@@ -415,10 +421,12 @@
     function renderLineFilter() {
       const select = document.getElementById('lineFilter');
       const selected = select.value;
-      const lines = [...new Map(products.map(product => [product.line, product.lineName])).entries()]
-        .sort((a, b) => a[0] - b[0]);
-      select.innerHTML = '<option value="all">Todas las líneas</option>' + lines.map(([line, name]) =>
-        `<option value="${line}">Línea ${line} · ${escapeHtml(name)}</option>`
+      const lines = productSeries.length
+        ? productSeries.map(series => [series.number, series.name])
+        : [...new Map(products.map(product => [product.line, product.lineName])).entries()];
+      lines.sort((a, b) => a[0] - b[0]);
+      select.innerHTML = '<option value="all">Todas las series</option>' + lines.map(([line, name]) =>
+        `<option value="${line}">${escapeHtml(name)}</option>`
       ).join('');
       select.value = lines.some(([line]) => String(line) === selected) ? selected : 'all';
     }
@@ -435,17 +443,29 @@
         productsGrid.innerHTML = '<p class="muted">No hay productos disponibles que coincidan con la búsqueda.</p>';
         return;
       }
-      productsGrid.innerHTML = visible.map(product => `
-        <article class="product-card">
-          <img class="product-image" src="${escapeHtml(product.image)}" alt="Imagen ilustrativa de ${escapeHtml(product.lineName)}" loading="lazy" decoding="async">
-          <div class="product-body">
-            <div class="product-line"><span>Línea ${product.line}</span><span class="product-sku">${escapeHtml(product.sku)}</span></div>
-            <h3>${escapeHtml(product.name)}</h3>
-            <p>${escapeHtml(product.description)}</p>
-            <span class="availability">Disponible</span>
-            <button type="button" data-add-product="${escapeHtml(product.id)}">Agregar al pedido</button>
+      const groups = new Map();
+      visible.forEach(product => {
+        if (!groups.has(product.line)) groups.set(product.line, { name: product.lineName, products: [] });
+        groups.get(product.line).products.push(product);
+      });
+      productsGrid.innerHTML = [...groups.values()].map(group => `
+        <section class="series-group">
+          <h3 class="series-heading">${escapeHtml(group.name)}</h3>
+          <div class="series-products">
+            ${group.products.map(product => `
+              <article class="product-card">
+                <img class="product-image" src="${escapeHtml(product.image)}" alt="Imagen ilustrativa de ${escapeHtml(product.lineName)}" loading="lazy" decoding="async">
+                <div class="product-body">
+                  <div class="product-line"><span>${escapeHtml(product.lineName)}</span><span class="product-sku">${escapeHtml(product.sku)}</span></div>
+                  <h3>${escapeHtml(product.name)}</h3>
+                  <p>${escapeHtml(product.description)}</p>
+                  <span class="availability">Disponible</span>
+                  <button type="button" data-add-product="${escapeHtml(product.id)}">Agregar al pedido</button>
+                </div>
+              </article>
+            `).join('')}
           </div>
-        </article>
+        </section>
       `).join('');
     }
 
@@ -605,7 +625,7 @@
         heading.textContent = product.name;
         card.appendChild(heading);
         const description = document.createElement('p');
-        description.textContent = `${product.sku} · Línea ${product.line} · Disponible`;
+        description.textContent = `${product.sku} · ${product.lineName} · Disponible`;
         card.appendChild(description);
         const button = document.createElement('button');
         button.type = 'button';

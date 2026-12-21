@@ -127,6 +127,9 @@
     .product-info { display: flex; align-items: center; gap: 10px; }
     .product-info img { width: 60px; height: 44px; border-radius: 7px; object-fit: cover; background: var(--panel-2); }
     .product-info small { display: block; color: var(--muted); }
+    .archived-products-toggle { display: flex; align-items: center; gap: 8px; margin: 12px 0; color: var(--muted); }
+    .archived-products-toggle input { width: auto; min-height: 0; margin: 0; }
+    .series-heading th { background: var(--panel-2); color: var(--text); font-size: 14px; text-transform: none; letter-spacing: normal; }
     .price-form { display: flex; align-items: center; gap: 6px; min-width: 180px; }
     .price-form input { width: 110px; min-height: 38px; margin: 0; }
     .price-form button { min-height: 38px; padding: 7px 10px; font-size: 12px; }
@@ -248,17 +251,18 @@
             <input id="newProductName" name="name" required minlength="2" maxlength="120" placeholder="Nombre y presentación">
           </div>
           <div>
-            <label for="newProductLine">Línea</label>
+            <label for="newProductLine">Serie / categoría</label>
             <select id="newProductLine" name="line" required>
-              <option value="1000">Línea 1000 · Masillas y revestimientos epoxi</option>
-              <option value="2000">Línea 2000 · Elastómeros</option>
-              <option value="3000">Línea 3000 · Membranas</option>
-              <option value="4000">Línea 4000 · Cementicios</option>
-              <option value="5000">Línea 5000 · Recubrimientos</option>
-              <option value="6000">Línea 6000 · Epoxi rico en zinc</option>
-              <option value="7000">Línea 7000 · Nivelaciones</option>
-              <option value="8000">Línea 8000 · Sistemas lubricantes</option>
-              <option value="9000">Línea 9000 · Accesorios</option>
+              <option value="1000">Serie Belzona 1000 · Masillas y revestimientos epoxi</option>
+              <option value="2000">Serie Belzona 2000 · Elastómeros</option>
+              <option value="3000">Serie Belzona 3000 · Membranas</option>
+              <option value="4000">Serie Belzona 4000 · Cementicios</option>
+              <option value="5000">Serie Belzona 5000 · Recubrimientos</option>
+              <option value="6000">Serie Belzona 6000 · Epoxi rico en zinc</option>
+              <option value="7000">Serie Belzona 7000 · Nivelaciones</option>
+              <option value="8000">Serie Belzona 8000 · Sistemas lubricantes</option>
+              <option value="9000">Serie Belzona 9000 · Accesorios</option>
+              <option value="10000">Morteros cementicios</option>
             </select>
           </div>
           <div>
@@ -271,6 +275,10 @@
             <input id="newProductDescription" name="description" maxlength="200" placeholder="Detalle para el catálogo">
           </div>
         </form>
+        <label class="archived-products-toggle">
+          <input id="showArchivedProducts" type="checkbox">
+          Mostrar productos archivados
+        </label>
         <div class="table-wrap">
           <table>
             <thead>
@@ -509,37 +517,48 @@
     }
 
     function renderProducts() {
-      if (!products.length) {
-        productsTable.innerHTML = '<tr><td colspan="5" class="muted">No hay productos en el catálogo.</td></tr>';
+      const showArchived = document.getElementById('showArchivedProducts').checked;
+      const visibleProducts = products.filter(product => showArchived || product.active !== false);
+      if (!visibleProducts.length) {
+        productsTable.innerHTML = '<tr><td colspan="5" class="muted">No hay productos para mostrar.</td></tr>';
         return;
       }
-      productsTable.innerHTML = products.map(product => {
-        const archived = product.active === false;
-        const priceCell = archived
-          ? `<span class="muted">${Number.isFinite(product.price) ? formatUsd(product.price) : 'Sin configurar'}</span>`
-          : `<form class="price-form" data-price-product="${escapeHtml(product.id)}">
-              <label class="sr-only" for="price-${escapeHtml(product.id)}">Precio USD de ${escapeHtml(product.sku)}</label>
-              <input id="price-${escapeHtml(product.id)}" name="price" type="number" min="0.01" step="0.01" value="${product.price === null ? '' : product.price}" placeholder="Sin configurar">
-              <button class="secondary" type="submit">Guardar</button>
-            </form>`;
-        const action = archived
-          ? `<button class="secondary" type="button" data-product-action="restore" data-product-id="${escapeHtml(product.id)}">Restaurar</button>`
-          : `<button class="danger" type="button" data-product-action="archive" data-product-id="${escapeHtml(product.id)}">Archivar</button>`;
-        return `
-          <tr class="${archived ? 'archived-product' : ''}">
-            <td class="product-cell" data-label="Producto">
-              <div class="product-info">
-                <img src="${escapeHtml(product.image)}" alt="" loading="lazy">
-                <div><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.sku)} · Línea ${product.line} · ${escapeHtml(product.lineName)}</small></div>
-              </div>
-            </td>
-            <td data-label="Stock"><strong>${product.stock}</strong></td>
-            <td data-label="Precio USD">${priceCell}</td>
-            <td data-label="Estado"><span class="badge ${archived ? 'cancelled' : 'approved'}">${archived ? 'Archivado' : 'Activo'}</span></td>
-            <td data-label="Acciones"><div class="product-actions">${action}</div></td>
-          </tr>
-        `;
-      }).join('');
+      const groups = new Map();
+      visibleProducts.forEach(product => {
+        const key = `${product.line}:${product.lineName}`;
+        if (!groups.has(key)) groups.set(key, { name: product.lineName, products: [] });
+        groups.get(key).products.push(product);
+      });
+      productsTable.innerHTML = [...groups.values()].map(group => `
+        <tr class="series-heading"><th colspan="5">${escapeHtml(group.name)}</th></tr>
+        ${group.products.map(product => renderProductRow(product)).join('')}
+      `).join('');
+    }
+
+    function renderProductRow(product) {
+      const archived = product.active === false;
+      const priceCell = `<form class="price-form" data-price-product="${escapeHtml(product.id)}">
+          <label class="sr-only" for="price-${escapeHtml(product.id)}">Precio USD de ${escapeHtml(product.sku)}</label>
+          <input id="price-${escapeHtml(product.id)}" name="price" type="number" min="0.01" step="0.01" value="${product.price === null ? '' : product.price}" placeholder="Sin configurar">
+          <button class="secondary" type="submit">Guardar</button>
+        </form>`;
+      const action = archived
+        ? `<button class="secondary" type="button" data-product-action="restore" data-product-id="${escapeHtml(product.id)}">Restaurar</button>`
+        : `<button class="danger" type="button" data-product-action="archive" data-product-id="${escapeHtml(product.id)}">Archivar</button>`;
+      return `
+        <tr class="${archived ? 'archived-product' : ''}">
+          <td class="product-cell" data-label="Producto">
+            <div class="product-info">
+              <img src="${escapeHtml(product.image)}" alt="" loading="lazy">
+              <div><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.sku)}</small></div>
+            </div>
+          </td>
+          <td data-label="Stock"><strong>${product.stock}</strong></td>
+          <td data-label="Precio USD">${priceCell}</td>
+          <td data-label="Estado"><span class="badge ${archived ? 'cancelled' : 'approved'}">${archived ? 'Archivado' : 'Activo'}</span></td>
+          <td data-label="Acciones"><div class="product-actions">${action}</div></td>
+        </tr>
+      `;
     }
 
     function renderStockMovements(movements) {
@@ -857,6 +876,7 @@
       }
     });
 
+    document.getElementById('showArchivedProducts').addEventListener('change', renderProducts);
     productsTable.addEventListener('submit', async event => {
       const form = event.target.closest('[data-price-product]');
       if (!form) return;

@@ -9,7 +9,7 @@ const U = require('./util');
 
 const ADMIN_COOKIE = 'rmb_admin';
 const CONSULTANT_COOKIE = 'rmb_consultant';
-const CATALOG_VERSION = 1;
+const CATALOG_VERSION = 2;
 const SESSION_AGE = 30 * 24 * 60 * 60;
 const TIER_IDS = ['level1', 'level2', 'level3'];
 const scrypt = promisify(crypto.scrypt);
@@ -221,7 +221,7 @@ function createApp() {
 
     const missingPrices = [];
     for (const item of order.items) {
-      const product = activeProduct(item.id);
+      const product = db.products.find(candidate => candidate.id === item.id);
       if (!product || !Number.isFinite(product.price) || product.price <= 0) missingPrices.push(item.name);
     }
     if (missingPrices.length) {
@@ -229,7 +229,7 @@ function createApp() {
     }
 
     order.items = order.items.map(item => {
-      const product = activeProduct(item.id);
+      const product = db.products.find(candidate => candidate.id === item.id);
       const price = roundMoney(product.price);
       return { ...item, price, lineTotal: roundMoney(price * item.qty) };
     });
@@ -387,7 +387,7 @@ function createApp() {
       .map(({ id, sku, code, name, description, line, lineName, image }) => ({
         id, sku, code, name, description, line, lineName, image, available: true,
       }));
-    res.json({ products });
+    res.json({ products, series: LINE_CATALOG.map(({ number, name }) => ({ number, name })) });
   });
 
   app.get('/api/consultants/orders', consultantAuth, (req, res) => {
@@ -576,7 +576,7 @@ function createApp() {
       description: description || line.name,
       line: line.number,
       lineName: line.name,
-      image: `/static/images/lines/${line.number}.svg`,
+      image: line.image || `/static/images/lines/${line.number}.svg`,
       price,
       stock: 0,
       active: true,
@@ -591,7 +591,6 @@ function createApp() {
     if (!product) return bad(res, 'Producto no encontrado.', 404);
     const body = req.body || {};
     if (Object.hasOwn(body, 'price')) {
-      if (product.active === false) return bad(res, 'Restaura el producto antes de cambiar su precio.', 409);
       if (body.price === null || body.price === '') {
         product.price = null;
       } else {
