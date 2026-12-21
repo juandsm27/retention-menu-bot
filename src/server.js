@@ -11,8 +11,17 @@ const ADMIN_COOKIE = 'rmb_admin';
 const CONSULTANT_COOKIE = 'rmb_consultant';
 const CATALOG_VERSION = 1;
 const SESSION_AGE = 30 * 24 * 60 * 60;
+const TIER_IDS = ['level1', 'level2', 'level3'];
 const scrypt = promisify(crypto.scrypt);
 const hits = new Map();
+
+function defaultPricingTiers() {
+  return [
+    { id: 'level1', name: 'Nivel 1', discountPercent: 0 },
+    { id: 'level2', name: 'Nivel 2', discountPercent: 10 },
+    { id: 'level3', name: 'Nivel 3', discountPercent: 20 },
+  ];
+}
 
 function rateLimit(limit, windowMs) {
   return (req, res, next) => {
@@ -30,7 +39,37 @@ function rateLimit(limit, windowMs) {
 }
 
 function initializeCatalog(db) {
-  if (db.meta.catalogVersion === CATALOG_VERSION) return;
+  let changed = false;
+  if (!Array.isArray(db.meta.pricingTiers) || db.meta.pricingTiers.length !== TIER_IDS.length ||
+      db.meta.pricingTiers.some((tier, index) =>
+        !tier || tier.id !== TIER_IDS[index] || typeof tier.name !== 'string' ||
+        !Number.isFinite(tier.discountPercent) || tier.discountPercent < 0 || tier.discountPercent > 100
+      )) {
+    db.meta.pricingTiers = defaultPricingTiers();
+    changed = true;
+  }
+  for (const consultant of db.consultants) {
+    if (!db.meta.pricingTiers.some(tier => tier.id === consultant.tierId)) {
+      consultant.tierId = TIER_IDS[0];
+      changed = true;
+    }
+  }
+  for (const order of db.orders) {
+    if (!order.consultantId) continue;
+    const consultant = db.consultants.find(user => user.id === order.consultantId);
+    const tier = db.meta.pricingTiers.find(item => item.id === order.tierId) ||
+      db.meta.pricingTiers.find(item => item.id === (consultant ? consultant.tierId : TIER_IDS[0]));
+    if (order.tierId !== tier.id || order.tierName !== tier.name || !Number.isFinite(order.tierDiscountPercent)) {
+      order.tierId = tier.id;
+      if (!order.tierName) order.tierName = tier.name;
+      if (!Number.isFinite(order.tierDiscountPercent)) order.tierDiscountPercent = tier.discountPercent;
+      changed = true;
+    }
+  }
+  if (db.meta.catalogVersion === CATALOG_VERSION) {
+    if (changed) store.saveNow();
+    return;
+  }
 
   const knownSkus = new Set(db.products.map(product => product.sku).filter(Boolean));
   for (const product of db.products) product.active = false;
@@ -44,7 +83,8 @@ function initializeCatalog(db) {
   store.saveNow();
 }
 
-function safeConsultant(consultant) {
+function safeConsultant(consultant, tiers) {
+  const tier = tiers.find(item => item.id === consultant.tierId);
   return {
     id: consultant.id,
     name: consultant.name,
@@ -52,11 +92,21 @@ function safeConsultant(consultant) {
     email: consultant.email,
     status: consultant.status,
     createdAt: consultant.createdAt,
+    tierId: tier.id,
+    tierName: tier.name,
+    tierDiscountPercent: tier.discountPercent,
   };
 }
 
 function roundMoney(value) {
-  return Math.round(value * 100) / 100;
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function parsePercent(value) {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !value.trim()) return null;
+  const percent = Number(value);
+  return Number.isFinite(percent) ? percent : null;
 }
 
 function publicOrder(order) {
@@ -70,6 +120,9 @@ function publicOrder(order) {
   if (order.quoteNumber) {
     result.quoteNumber = order.quoteNumber;
     result.quoteCreatedAt = order.quoteCreatedAt;
+    result.subtotal = order.subtotal;
+    result.discountPercent = order.discountPercent;
+    result.discountAmount = order.discountAmount;
     result.total = order.total;
     result.items = order.items.map(({ id, sku, name, qty, price, lineTotal }) => ({
       id, sku, name, qty, price, lineTotal,
@@ -154,9 +207,17 @@ function createApp() {
     return db.products.find(product => product.id === id && product.active !== false);
   }
 
-  function createQuote(order, res) {
+  function createQuote(order, body, res) {
     if (order.legacy || !order.consultantId) return bad(res, 'Este pedido pertenece al historial anterior y no se puede cotizar.', 409);
     if (order.status !== 'accepted') return bad(res, 'Primero debes aceptar el pedido antes de enviar una cotización.', 409);
+
+    const hasDiscount = Object.hasOwn(body, 'discountPercent');
+    const discountPercent = hasDiscount
+      ? parsePercent(body.discountPercent)
+      : order.tierDiscountPercent;
+    if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+      return bad(res, 'El descuento debe ser un porcentaje entre 0 y 100.');
+    }
 
     const missingPrices = [];
     for (const item of order.items) {
@@ -172,7 +233,10 @@ function createApp() {
       const price = roundMoney(product.price);
       return { ...item, price, lineTotal: roundMoney(price * item.qty) };
     });
-    order.total = roundMoney(order.items.reduce((sum, item) => sum + item.lineTotal, 0));
+    order.subtotal = roundMoney(order.items.reduce((sum, item) => sum + item.lineTotal, 0));
+    order.discountPercent = discountPercent;
+    order.discountAmount = roundMoney(order.subtotal * discountPercent / 100);
+    order.total = roundMoney(order.subtotal - order.discountAmount);
     order.quoteNumber = `COT-${new Date().getFullYear()}-${String(order.number).padStart(5, '0')}`;
     order.quoteCreatedAt = new Date().toISOString();
     order.status = 'quoted';
@@ -188,17 +252,17 @@ function createApp() {
     document.on('error', error => res.destroy(error));
     document.pipe(res);
 
-    document.fillColor('#241a3f').font('Helvetica-Bold').fontSize(22).text('Belzona');
-    document.fillColor('#746b82').font('Helvetica').fontSize(10).text('COTIZACIÓN COMERCIAL · NO ES FACTURA', 48, 80);
+    document.fillColor('#071b33').font('Helvetica-Bold').fontSize(22).text('Belzona');
+    document.fillColor('#5d7185').font('Helvetica').fontSize(10).text('COTIZACIÓN COMERCIAL · NO ES FACTURA', 48, 80);
     document.moveDown(1.2);
-    document.fillColor('#17131f').font('Helvetica-Bold').fontSize(16).text(order.quoteNumber);
+    document.fillColor('#102a43').font('Helvetica-Bold').fontSize(16).text(order.quoteNumber);
     document.font('Helvetica').fontSize(10).text(`Fecha: ${new Date(order.quoteCreatedAt).toLocaleDateString('es-US')}`);
     document.text(`Consultor: ${order.consultantName}`);
     document.text(`Empresa: ${order.companyName}`);
 
     let y = 172;
     const drawTableHeader = () => {
-      document.fillColor('#4b3b69').font('Helvetica-Bold').fontSize(9);
+      document.fillColor('#0759a5').font('Helvetica-Bold').fontSize(9);
       document.text('SKU', 48, y, { width: 82 });
       document.text('Producto', 134, y, { width: 194 });
       document.text('Cant.', 332, y, { width: 36, align: 'right' });
@@ -215,7 +279,7 @@ function createApp() {
         y = 55;
         drawTableHeader();
       }
-      document.fillColor('#211d29').font('Helvetica').fontSize(9);
+      document.fillColor('#102a43').font('Helvetica').fontSize(9);
       document.text(item.sku, 48, y, { width: 82 });
       document.text(item.name, 134, y, { width: 194 });
       document.text(String(item.qty), 332, y, { width: 36, align: 'right' });
@@ -223,18 +287,28 @@ function createApp() {
       document.text(`USD ${item.lineTotal.toFixed(2)}`, 450, y, { width: 96, align: 'right' });
       y += 23;
     }
-    if (y > 735) {
+    if (y > 690) {
       document.addPage();
       y = 60;
     }
     document.moveTo(340, y).lineTo(547, y).strokeColor('#d9d4e2').stroke();
     y += 16;
-    document.fillColor('#17131f').font('Helvetica-Bold').fontSize(12);
+    const subtotal = Number.isFinite(order.subtotal) ? order.subtotal : order.total;
+    const discountAmount = Number.isFinite(order.discountAmount) ? order.discountAmount : 0;
+    document.fillColor('#102a43').font('Helvetica').fontSize(10);
+    document.text('Subtotal', 372, y, { width: 74, align: 'right' });
+    document.text(`USD ${subtotal.toFixed(2)}`, 450, y, { width: 96, align: 'right' });
+    y += 17;
+    document.fillColor('#0759a5').font('Helvetica').fontSize(10);
+    document.text(`Descuento (${order.discountPercent || 0}%)`, 372, y, { width: 74, align: 'right' });
+    document.text(`- USD ${discountAmount.toFixed(2)}`, 450, y, { width: 96, align: 'right' });
+    y += 19;
+    document.fillColor('#102a43').font('Helvetica-Bold').fontSize(12);
     document.text('Total', 372, y, { width: 74, align: 'right' });
     document.text(`USD ${order.total.toFixed(2)}`, 450, y, { width: 96, align: 'right' });
     document.moveDown(3);
-    document.fillColor('#746b82').font('Helvetica').fontSize(9)
-      .text('Documento comercial para control y cotización. La factura la emite la empresa fuera de esta plataforma.', 48, Math.min(y + 42, 770), { width: 499 });
+    document.fillColor('#5d7185').font('Helvetica').fontSize(9)
+      .text('Documento comercial para control y cotización. La factura la emite la empresa fuera de esta plataforma.', 48, Math.min(y + 32, 770), { width: 499 });
     document.end();
   }
 
@@ -262,6 +336,7 @@ function createApp() {
         email,
         passwordHash: await hashPassword(password),
         status: 'pending',
+        tierId: TIER_IDS[0],
         createdAt: new Date().toISOString(),
       };
       db.consultants.push(consultant);
@@ -287,7 +362,7 @@ function createApp() {
         return bad(res, message, 403);
       }
       setSessionCookie(res, CONSULTANT_COOKIE, { role: 'consultant', consultantId: consultant.id });
-      res.json({ consultant: safeConsultant(consultant) });
+      res.json({ consultant: safeConsultant(consultant, db.meta.pricingTiers) });
     } catch (error) {
       next(error);
     }
@@ -299,7 +374,7 @@ function createApp() {
   });
 
   app.get('/api/consultants/session', consultantAuth, (req, res) => {
-    res.json({ consultant: safeConsultant(req.consultant) });
+    res.json({ consultant: safeConsultant(req.consultant, db.meta.pricingTiers) });
   });
 
   app.get('/api/consultants/products', consultantAuth, (req, res) => {
@@ -344,12 +419,17 @@ function createApp() {
     }
 
     const number = Math.max(0, ...db.orders.map(order => Number(order.number) || 0)) + 1;
+    const assignedTier = db.meta.pricingTiers.find(tier => tier.id === req.consultant.tierId);
+    if (!assignedTier) return bad(res, 'La cuenta no tiene un nivel de precio válido. Contacta al administrador.', 409);
     const order = {
       id: U.newId('ord'),
       number,
       consultantId: req.consultant.id,
       consultantName: req.consultant.name,
       companyName: req.consultant.company,
+      tierId: req.consultant.tierId,
+      tierName: assignedTier.name,
+      tierDiscountPercent: assignedTier.discountPercent,
       items: orderItems,
       status: 'new',
       createdAt: new Date().toISOString(),
@@ -399,19 +479,61 @@ function createApp() {
 
   app.get('/api/admin/session', adminAuth, (req, res) => res.json({ role: 'admin' }));
 
+  app.get('/api/admin/pricing-tiers', adminAuth, (req, res) => {
+    res.json({ tiers: db.meta.pricingTiers });
+  });
+
+  app.put('/api/admin/pricing-tiers', adminAuth, (req, res) => {
+    const tiers = (req.body || {}).tiers;
+    if (!Array.isArray(tiers) || tiers.length !== TIER_IDS.length) {
+      return bad(res, 'Configura exactamente tres niveles de precio.');
+    }
+    const normalized = [];
+    for (let index = 0; index < TIER_IDS.length; index += 1) {
+      const tier = tiers[index];
+      const name = String((tier || {}).name || '').trim();
+      const discountPercent = parsePercent((tier || {}).discountPercent);
+      if ((tier || {}).id !== TIER_IDS[index] || name.length < 2 || name.length > 40) {
+        return bad(res, 'Cada nivel necesita su identificador y un nombre de 2 a 40 caracteres.');
+      }
+      if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+        return bad(res, 'Cada descuento debe ser un porcentaje entre 0 y 100.');
+      }
+      normalized.push({ id: TIER_IDS[index], name, discountPercent });
+    }
+    if (new Set(normalized.map(tier => tier.discountPercent)).size !== TIER_IDS.length) {
+      return bad(res, 'Cada nivel debe tener un porcentaje de descuento distinto.');
+    }
+    db.meta.pricingTiers = normalized;
+    store.save();
+    res.json({ tiers: normalized });
+  });
+
   app.get('/api/admin/consultants', adminAuth, (req, res) => {
-    res.json({ consultants: db.consultants.map(safeConsultant).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
+    res.json({
+      consultants: db.consultants
+        .map(consultant => safeConsultant(consultant, db.meta.pricingTiers))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    });
   });
 
   app.patch('/api/admin/consultants/:id', adminAuth, (req, res) => {
     const consultant = db.consultants.find(user => user.id === req.params.id);
     if (!consultant) return bad(res, 'Consultor no encontrado.', 404);
-    const status = String((req.body || {}).status || '');
-    if (!['approved', 'rejected'].includes(status)) return bad(res, 'Estado de aprobación no válido.');
-    consultant.status = status;
+    const body = req.body || {};
+    const hasStatus = Object.hasOwn(body, 'status');
+    const hasTierId = Object.hasOwn(body, 'tierId');
+    if (!hasStatus && !hasTierId) return bad(res, 'No se indicó ningún cambio.');
+    const status = String(body.status || '');
+    if (hasStatus && !['approved', 'rejected'].includes(status)) return bad(res, 'Estado de aprobación no válido.');
+    if (hasTierId && !db.meta.pricingTiers.some(tier => tier.id === body.tierId)) {
+      return bad(res, 'Selecciona un nivel de precio válido.');
+    }
+    if (hasStatus) consultant.status = status;
+    if (hasTierId) consultant.tierId = body.tierId;
     consultant.updatedAt = new Date().toISOString();
     store.save();
-    res.json({ consultant: safeConsultant(consultant) });
+    res.json({ consultant: safeConsultant(consultant, db.meta.pricingTiers) });
   });
 
   app.get('/api/admin/products', adminAuth, (req, res) => {
@@ -590,7 +712,7 @@ function createApp() {
       store.save();
       return res.json({ order });
     }
-    if (action === 'issue_quote') return createQuote(order, res);
+    if (action === 'issue_quote') return createQuote(order, req.body || {}, res);
     if (action === 'cancel') {
       if (!['new', 'accepted', 'quoted', 'payment_reported'].includes(order.status) || order.legacy) {
         return bad(res, 'Este pedido ya no se puede cancelar desde la plataforma.', 409);

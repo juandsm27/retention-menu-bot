@@ -44,6 +44,8 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   assert.equal(unauthenticatedCatalog.status, 401);
   const unauthenticatedAdmin = await fetch(`${baseUrl}/api/admin/products`);
   assert.equal(unauthenticatedAdmin.status, 401);
+  const unauthenticatedTiers = await fetch(`${baseUrl}/api/admin/pricing-tiers`);
+  assert.equal(unauthenticatedTiers.status, 401);
 
   const legacyProductImage = await fetch(`${baseUrl}/static/images/lines/1000.svg`);
   assert.equal(legacyProductImage.status, 200);
@@ -63,6 +65,44 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
       headers: { ...(options.headers || {}), Cookie: adminCookie },
     });
   }
+
+  const pricingTiersResponse = await adminFetch('/api/admin/pricing-tiers');
+  const pricingTiers = (await pricingTiersResponse.json()).tiers;
+  assert.deepEqual(pricingTiers.map(tier => tier.discountPercent), [0, 10, 20]);
+  assert.deepEqual(pricingTiers.map(tier => tier.id), ['level1', 'level2', 'level3']);
+  const invalidPricingTiers = await adminFetch('/api/admin/pricing-tiers', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      tiers: pricingTiers.map((tier, index) => ({
+        ...tier,
+        discountPercent: index === 2 ? 100.1 : tier.discountPercent,
+      })),
+    }),
+  });
+  assert.equal(invalidPricingTiers.status, 400);
+  const duplicatePricingTiers = await adminFetch('/api/admin/pricing-tiers', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      tiers: pricingTiers.map((tier, index) => ({
+        ...tier,
+        discountPercent: index === 1 ? 0 : tier.discountPercent,
+      })),
+    }),
+  });
+  assert.equal(duplicatePricingTiers.status, 400);
+  const updatedPricingTiers = await adminFetch('/api/admin/pricing-tiers', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      tiers: pricingTiers.map(tier => tier.id === 'level2'
+        ? { ...tier, name: 'Nivel 2 personalizado', discountPercent: 12 }
+        : tier),
+    }),
+  });
+  assert.equal(updatedPricingTiers.status, 200);
+  assert.equal((await updatedPricingTiers.json()).tiers[1].discountPercent, 12);
 
   const migratedProducts = await (await adminFetch('/api/admin/products')).json();
   assert.equal(migratedProducts.products.length, 36);
@@ -97,15 +137,18 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   const pendingConsultants = await (await adminFetch('/api/admin/consultants')).json();
   assert.equal(pendingConsultants.consultants.length, 1);
   assert.equal(pendingConsultants.consultants[0].status, 'pending');
+  assert.equal(pendingConsultants.consultants[0].tierId, 'level1');
+  assert.equal(pendingConsultants.consultants[0].tierDiscountPercent, 0);
   assert.equal('passwordHash' in pendingConsultants.consultants[0], false);
   const consultantId = pendingConsultants.consultants[0].id;
 
   const approval = await adminFetch(`/api/admin/consultants/${consultantId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: 'approved' }),
+    body: JSON.stringify({ status: 'approved', tierId: 'level2' }),
   });
   assert.equal(approval.status, 200);
+  assert.equal((await approval.json()).consultant.tierDiscountPercent, 12);
 
   const consultantLogin = await fetch(`${baseUrl}/api/consultants/login`, {
     method: 'POST',
@@ -113,6 +156,7 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
     body: JSON.stringify({ email: 'maria@example.com', password: 'secure-password-123' }),
   });
   assert.equal(consultantLogin.status, 200);
+  assert.equal((await consultantLogin.clone().json()).consultant.tierId, 'level2');
   const consultantCookie = consultantLogin.headers.get('set-cookie').split(';')[0];
 
   async function consultantFetch(route, options = {}) {
@@ -121,6 +165,13 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
       headers: { ...(options.headers || {}), Cookie: consultantCookie },
     });
   }
+
+  const consultantTierChange = await consultantFetch(`/api/admin/consultants/${consultantId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tierId: 'level3' }),
+  });
+  assert.equal(consultantTierChange.status, 401);
 
   const emptyCatalog = await (await consultantFetch('/api/consultants/products')).json();
   assert.deepEqual(emptyCatalog.products, []);
@@ -198,6 +249,8 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   const order = orderList.orders.find(item => item.id === createdOrder.id);
   assert.equal(order.consultantId, consultantId);
   assert.equal(order.status, 'new');
+  assert.equal(order.tierId, 'level2');
+  assert.equal(order.tierDiscountPercent, 12);
 
   const archiveOpenProduct = await adminFetch(`/api/admin/products/${targetProduct.id}`, {
     method: 'PATCH',
@@ -249,16 +302,28 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   });
   assert.equal(priceUpdate.status, 200);
 
+  const invalidQuoteDiscount = await adminFetch(`/api/admin/orders/${order.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'issue_quote', discountPercent: 101 }),
+  });
+  assert.equal(invalidQuoteDiscount.status, 400);
+
   const issueQuote = await adminFetch(`/api/admin/orders/${order.id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'issue_quote' }),
+    body: JSON.stringify({ action: 'issue_quote', discountPercent: 15 }),
   });
   assert.equal(issueQuote.status, 200);
-  assert.equal((await issueQuote.json()).order.status, 'quoted');
+  const firstQuote = (await issueQuote.json()).order;
+  assert.equal(firstQuote.status, 'quoted');
+  assert.equal(firstQuote.discountPercent, 15);
+  assert.equal(firstQuote.subtotal, 376.5);
+  assert.equal(firstQuote.discountAmount, 56.48);
+  assert.equal(firstQuote.total, 320.02);
 
   assert.equal((await (await adminFetch('/api/admin/orders')).json()).orders
-    .find(item => item.id === order.id).total, 376.5);
+    .find(item => item.id === order.id).total, 320.02);
 
   const quotePdf = await consultantFetch(`/api/consultants/orders/${order.id}/quote.pdf`);
   assert.equal(quotePdf.status, 200);
@@ -283,6 +348,8 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
 
   const consultantOrders = await (await consultantFetch('/api/consultants/orders')).json();
   assert.equal(consultantOrders.orders[0].invoiceReference, 'FAC-EXT-1001');
+  assert.equal(consultantOrders.orders[0].discountPercent, 15);
+  assert.equal(consultantOrders.orders[0].discountAmount, 56.48);
 
   const secondOrderResponse = await consultantFetch('/api/consultants/orders', {
     method: 'POST',
@@ -323,6 +390,11 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
     body: JSON.stringify({ action: 'issue_quote' }),
   });
   assert.equal(thirdQuote.status, 200);
+  const defaultTierQuote = (await thirdQuote.json()).order;
+  assert.equal(defaultTierQuote.discountPercent, 12);
+  assert.equal(defaultTierQuote.subtotal, 45.25);
+  assert.equal(defaultTierQuote.discountAmount, 5.43);
+  assert.equal(defaultTierQuote.total, 39.82);
 
   const directPaymentWithoutReference = await adminFetch(`/api/admin/orders/${thirdOrder.id}`, {
     method: 'PATCH',

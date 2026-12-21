@@ -77,6 +77,11 @@
     .movement-direction { display: inline-flex; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; font-weight: 750; }
     .movement-direction.out { color: var(--danger); }
     .movement-direction.in { color: var(--ok); }
+    .pricing-tiers-form { display: grid; gap: 10px; margin: 15px 0 24px; }
+    .pricing-tier-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .pricing-tier-card { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+    .pricing-tier-card input { min-width: 0; }
+    .consultant-tier { flex: 1 1 180px; max-width: 300px; }
     .product-create-form { grid-template-columns: minmax(160px, 1fr) minmax(220px, 2fr) minmax(190px, 1fr) minmax(160px, 1fr) auto; align-items: end; }
     .product-create-form input, .product-create-form select { min-width: 0; }
     .product-create-form button { min-height: 44px; }
@@ -98,11 +103,14 @@
     .date-filter select, .date-filter input { width: auto; min-width: 150px; }
     .order-items { margin: 7px 0; color: var(--muted); font-size: 13px; }
     .order-total { color: var(--accent); font-weight: 750; }
-    .invoice-form { display: flex; flex: 1 1 300px; gap: 8px; }
+    .invoice-form, .quote-form { display: flex; flex: 1 1 300px; gap: 8px; }
     .invoice-form input { min-width: 140px; min-height: 40px; margin: 0; }
-    .invoice-form button { flex: 0 0 auto; }
+    .quote-form input { width: 100px; min-width: 90px; min-height: 40px; margin: 0; }
+    .quote-form span { align-self: center; color: var(--muted); }
+    .invoice-form button, .quote-form button { flex: 0 0 auto; }
     @media (max-width: 820px) {
       .product-create-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .pricing-tier-fields { grid-template-columns: 1fr; }
       .product-create-form button { grid-column: 1 / -1; }
     }
     @media (max-width: 600px) {
@@ -129,7 +137,8 @@
       .product-cell { min-width: 0; }
       .product-info img { width: 48px; height: 42px; }
       .price-form { min-width: 0; }
-      .invoice-form { flex-direction: column; }
+      .invoice-form, .quote-form { flex-direction: column; }
+      .quote-form input { width: 100%; }
     }
   </style>
 </head>
@@ -182,6 +191,12 @@
       <section id="panel-catalog" class="panel" role="tabpanel" aria-labelledby="tab-catalog" data-admin-panel="catalog" hidden>
         <h2>Catálogo y precios</h2>
         <p class="panel-intro">Configura los precios de venta en USD. El catálogo del consultor no los muestra; cada cotización sí.</p>
+        <h3>Niveles de precio para consultores</h3>
+        <p class="panel-intro">Asigna un nivel a cada consultor. El descuento predeterminado se puede ajustar en cada cotización.</p>
+        <form id="pricingTiersForm" class="pricing-tiers-form">
+          <div id="pricingTierFields" class="pricing-tier-fields"><p class="muted">Cargando niveles…</p></div>
+          <button type="submit">Guardar niveles de precio</button>
+        </form>
         <form id="productCreateForm" class="product-create-form">
           <div>
             <label for="newProductSku">SKU</label>
@@ -265,6 +280,7 @@
   <script>
     let products = [];
     let orders = [];
+    let pricingTiers = [];
     let stockRows = [{ productId: '', quantity: '' }];
     let refreshTimer = null;
     let refreshInProgress = false;
@@ -272,11 +288,13 @@
     let orderSnapshot = '';
     let consultantSnapshot = '';
     let movementSnapshot = '';
+    let pricingTierSnapshot = '';
     const loginView = document.getElementById('loginView');
     const adminView = document.getElementById('adminView');
     const refreshStatus = document.getElementById('refreshStatus');
     const productsTable = document.getElementById('productsTable');
     const ordersList = document.getElementById('ordersList');
+    const pricingTierFields = document.getElementById('pricingTierFields');
     const stockMovementItems = document.getElementById('stockMovementItems');
     const orderDateUnit = document.getElementById('orderDateUnit');
     const orderDateValue = document.getElementById('orderDateValue');
@@ -319,29 +337,34 @@
       if (refreshInProgress || adminView.hidden) return;
       refreshInProgress = true;
       try {
-        const [productResponse, orderResponse, consultantResponse, movementResponse] = await Promise.all([
+        const [productResponse, orderResponse, consultantResponse, movementResponse, pricingTierResponse] = await Promise.all([
           fetch('/api/admin/products', { cache: 'no-store' }),
           fetch('/api/admin/orders', { cache: 'no-store' }),
           fetch('/api/admin/consultants', { cache: 'no-store' }),
           fetch('/api/admin/stock-movements', { cache: 'no-store' }),
+          fetch('/api/admin/pricing-tiers', { cache: 'no-store' }),
         ]);
-        if ([productResponse, orderResponse, consultantResponse, movementResponse].some(response => response.status === 401)) {
+        if ([productResponse, orderResponse, consultantResponse, movementResponse, pricingTierResponse].some(response => response.status === 401)) {
           if (refreshTimer) clearInterval(refreshTimer);
           refreshTimer = null;
           adminView.hidden = true;
           loginView.hidden = false;
           return;
         }
-        const [productData, orderData, consultantData, movementData] = await Promise.all([
+        const [productData, orderData, consultantData, movementData, pricingTierData] = await Promise.all([
           responseData(productResponse), responseData(orderResponse),
           responseData(consultantResponse), responseData(movementResponse),
+          responseData(pricingTierResponse),
         ]);
         products = productData.products || [];
         orders = orderData.orders || [];
+        pricingTiers = pricingTierData.tiers || [];
         const nextProductSnapshot = JSON.stringify(products);
         const nextOrderSnapshot = JSON.stringify(orders);
         const nextConsultantSnapshot = JSON.stringify(consultantData.consultants || []);
         const nextMovementSnapshot = JSON.stringify(movementData.movements || []);
+        const nextPricingTierSnapshot = JSON.stringify(pricingTiers);
+        const pricingTiersChanged = nextPricingTierSnapshot !== pricingTierSnapshot;
         if (nextProductSnapshot !== productSnapshot) {
           renderProducts();
           renderStockMovementRows();
@@ -351,7 +374,11 @@
           renderOrders();
           orderSnapshot = nextOrderSnapshot;
         }
-        if (nextConsultantSnapshot !== consultantSnapshot) {
+        if (pricingTiersChanged) {
+          renderPricingTiers();
+          pricingTierSnapshot = nextPricingTierSnapshot;
+        }
+        if (nextConsultantSnapshot !== consultantSnapshot || pricingTiersChanged) {
           renderConsultants(consultantData.consultants || []);
           consultantSnapshot = nextConsultantSnapshot;
         }
@@ -369,6 +396,17 @@
       }
     }
 
+    function renderPricingTiers() {
+      pricingTierFields.innerHTML = pricingTiers.map((tier, index) => `
+        <div class="pricing-tier-card">
+          <label for="pricingTierName-${index}">Nombre del nivel ${index + 1}</label>
+          <input id="pricingTierName-${index}" data-tier-name="${escapeHtml(tier.id)}" required minlength="2" maxlength="40" value="${escapeHtml(tier.name)}">
+          <label for="pricingTierDiscount-${index}">Descuento predeterminado (%)</label>
+          <input id="pricingTierDiscount-${index}" data-tier-discount="${escapeHtml(tier.id)}" type="number" min="0" max="100" step="0.01" required value="${tier.discountPercent}">
+        </div>
+      `).join('');
+    }
+
     function renderConsultants(consultants) {
       const container = document.getElementById('consultantsList');
       if (!consultants.length) {
@@ -376,6 +414,9 @@
         return;
       }
       container.innerHTML = consultants.map(consultant => {
+        const tierOptions = pricingTiers.map(tier =>
+          `<option value="${escapeHtml(tier.id)}" ${tier.id === consultant.tierId ? 'selected' : ''}>${escapeHtml(tier.name)} · ${tier.discountPercent}%</option>`
+        ).join('');
         const actions = consultant.status === 'pending'
           ? `<button type="button" data-consultant-status="approved" data-consultant-id="${escapeHtml(consultant.id)}">Aprobar</button>
              <button class="danger" type="button" data-consultant-status="rejected" data-consultant-id="${escapeHtml(consultant.id)}">Rechazar</button>`
@@ -388,7 +429,12 @@
               <div><strong>${escapeHtml(consultant.name)}</strong><br><span class="muted small">${escapeHtml(consultant.company)} · ${escapeHtml(consultant.email)}</span></div>
               <span class="badge ${escapeHtml(consultant.status)}">${consultant.status === 'pending' ? 'Pendiente' : consultant.status === 'approved' ? 'Aprobado' : 'Desactivado'}</span>
             </div>
-            <div class="consultant-actions">${actions}</div>
+            <div class="consultant-actions">
+              <label class="consultant-tier">Nivel de precio
+                <select data-consultant-tier="${escapeHtml(consultant.id)}">${tierOptions}</select>
+              </label>
+              ${actions}
+            </div>
           </article>
         `;
       }).join('');
@@ -507,7 +553,14 @@
           actions += `<button type="button" data-order-action="accept" data-order-id="${escapeHtml(order.id)}">Aceptar solicitud</button>`;
         }
         if (!legacy && order.status === 'accepted') {
-          actions += `<button type="button" data-order-action="issue_quote" data-order-id="${escapeHtml(order.id)}">Enviar cotización</button>`;
+          actions += `
+            <form class="quote-form" data-quote-order="${escapeHtml(order.id)}">
+              <label class="sr-only" for="quote-discount-${escapeHtml(order.id)}">Descuento de esta cotización (%)</label>
+              <input id="quote-discount-${escapeHtml(order.id)}" name="discountPercent" type="number" min="0" max="100" step="0.01" required value="${order.tierDiscountPercent ?? 0}" aria-label="Descuento de esta cotización, porcentaje">
+              <span aria-hidden="true">%</span>
+              <button type="submit">Enviar cotización</button>
+            </form>
+          `;
         }
         if (!legacy && ['quoted', 'payment_reported'].includes(order.status)) {
           actions += `<a class="button-link" href="/api/admin/orders/${encodeURIComponent(order.id)}/quote.pdf">Descargar cotización</a>`;
@@ -528,7 +581,14 @@
         const customer = legacy
           ? `${escapeHtml(order.customerName || 'Pedido anterior')}`
           : `${escapeHtml(order.consultantName)} · ${escapeHtml(order.companyName)}`;
-        const total = Number.isFinite(order.total) ? `<p class="order-total">Total de cotización: ${formatUsd(order.total)}</p>` : '';
+        const tier = !legacy && order.tierName
+          ? `<p class="muted small">Nivel de precio: ${escapeHtml(order.tierName)} · Descuento predeterminado: ${order.tierDiscountPercent}%</p>`
+          : '';
+        const subtotal = Number.isFinite(order.subtotal) ? order.subtotal : order.total;
+        const discountAmount = Number.isFinite(order.discountAmount) ? order.discountAmount : 0;
+        const total = Number.isFinite(order.total)
+          ? `<p class="muted small">Subtotal: ${formatUsd(subtotal)} · Descuento (${order.discountPercent ?? 0}%): −${formatUsd(discountAmount)}</p><p class="order-total">Total de cotización: ${formatUsd(order.total)}</p>`
+          : '';
         return `
           <article class="order-card">
             <div class="order-head">
@@ -536,6 +596,7 @@
               <span class="badge ${legacy ? '' : escapeHtml(order.status)}">${legacy ? 'Historial anterior' : escapeHtml(orderStatusLabels[order.status] || 'En revisión')}</span>
             </div>
             <p class="order-items">${items || 'Sin detalle de productos'}</p>
+            ${tier}
             ${total}
             ${order.paymentReference ? `<p class="muted small">Referencia de pago: ${escapeHtml(order.paymentReference)}</p>` : ''}
             ${actions ? `<div class="order-actions">${actions}</div>` : ''}
@@ -549,6 +610,15 @@
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status }),
+      }));
+      await refreshData();
+    }
+
+    async function setConsultantTier(id, tierId) {
+      await responseData(await fetch(`/api/admin/consultants/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tierId }),
       }));
       await refreshData();
     }
@@ -660,6 +730,45 @@
       }
     });
 
+    document.getElementById('consultantsList').addEventListener('change', async event => {
+      const select = event.target.closest('[data-consultant-tier]');
+      if (!select) return;
+      select.disabled = true;
+      try {
+        await setConsultantTier(select.dataset.consultantTier, select.value);
+      } catch (error) {
+        refreshStatus.textContent = error.message;
+        refreshStatus.classList.add('error');
+        select.disabled = false;
+      }
+    });
+
+    document.getElementById('pricingTiersForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.target;
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      try {
+        const tiers = pricingTiers.map(tier => ({
+          id: tier.id,
+          name: form.querySelector(`[data-tier-name="${tier.id}"]`).value,
+          discountPercent: Number(form.querySelector(`[data-tier-discount="${tier.id}"]`).value),
+        }));
+        await responseData(await fetch('/api/admin/pricing-tiers', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tiers }),
+        }));
+        pricingTierSnapshot = '';
+        await refreshData();
+      } catch (error) {
+        refreshStatus.textContent = error.message;
+        refreshStatus.classList.add('error');
+      } finally {
+        button.disabled = false;
+      }
+    });
+
     document.getElementById('productCreateForm').addEventListener('submit', async event => {
       event.preventDefault();
       const form = event.target;
@@ -743,6 +852,22 @@
     });
 
     ordersList.addEventListener('submit', async event => {
+      const quoteForm = event.target.closest('[data-quote-order]');
+      if (quoteForm) {
+        event.preventDefault();
+        const button = quoteForm.querySelector('button');
+        button.disabled = true;
+        try {
+          await updateOrder(quoteForm.dataset.quoteOrder, 'issue_quote', {
+            discountPercent: Number(quoteForm.elements.discountPercent.value),
+          });
+        } catch (error) {
+          refreshStatus.textContent = error.message;
+          refreshStatus.classList.add('error');
+          button.disabled = false;
+        }
+        return;
+      }
       const form = event.target.closest('[data-confirm-order]');
       if (!form) return;
       event.preventDefault();
