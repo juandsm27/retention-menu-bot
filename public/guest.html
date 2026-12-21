@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
+  <script>
+    (() => {
+      if (localStorage.getItem('molecular-inventory-theme') === 'dark') {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    })();
+  </script>
   <title>Belzona · Portal de consultores</title>
   <style>
     :root {
@@ -19,9 +26,26 @@
       --muted: #5d7185;
       --danger: #c62828;
       --ok: #167447;
+      --warning: #8a5b00;
       --radius: 16px;
       --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       color-scheme: light;
+    }
+    :root[data-theme="dark"] {
+      --brand: #4c5ff6;
+      --accent: #ff9e73;
+      --navy: #e8efff;
+      --on-brand: #fff;
+      --bg: #0b1220;
+      --panel: #111c2e;
+      --panel-2: #19283d;
+      --line: #304259;
+      --text: #e8eff7;
+      --muted: #a8b7ca;
+      --danger: #ff858b;
+      --ok: #74e0a9;
+      --warning: #f5c96e;
+      color-scheme: dark;
     }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
@@ -47,6 +71,9 @@
     .auth-card, .panel, .product-card, .assistant-panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 16px 44px #0003; }
     .auth-card { padding: clamp(20px, 5vw, 32px); }
     .auth-card h1 { margin: 0 0 7px; }
+    .auth-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .auth-heading h1 { margin: 0; }
+    .theme-toggle { min-height: 38px; padding: 7px 12px; font-size: 12px; white-space: nowrap; }
     .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 22px 0 12px; }
     .auth-tabs button { border-radius: 12px; }
     .auth-tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--brand) 23%, var(--panel)); color: var(--accent); }
@@ -154,7 +181,10 @@
 <body>
   <main id="authView" class="auth-view">
     <section class="auth-card">
-      <h1>Portal de consultores</h1>
+      <div class="auth-heading">
+        <h1>Portal de consultores</h1>
+        <button class="theme-toggle secondary" type="button" data-theme-toggle aria-label="Activar modo oscuro" aria-pressed="false">Modo oscuro</button>
+      </div>
       <p class="muted">Consulta disponibilidad, arma tus pedidos y revisa tus cotizaciones.</p>
       <div class="auth-tabs" role="tablist" aria-label="Acceso al portal">
         <button id="loginTab" class="secondary" type="button" role="tab" aria-selected="true">Ingresar</button>
@@ -194,6 +224,7 @@
       </div>
       <div class="button-group">
         <div class="identity"><strong id="consultantName"></strong><span id="consultantCompany"></span></div>
+        <button class="theme-toggle secondary" type="button" data-theme-toggle aria-label="Activar modo oscuro" aria-pressed="false">Modo oscuro</button>
         <button id="logoutButton" class="secondary" type="button">Cerrar sesión</button>
       </div>
     </header>
@@ -613,6 +644,26 @@
 
     document.getElementById('loginTab').addEventListener('click', () => setAuthTab('login'));
     document.getElementById('registerTab').addEventListener('click', () => setAuthTab('register'));
+
+    function syncThemeControls() {
+      const isDark = document.documentElement.dataset.theme === 'dark';
+      document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+        button.textContent = isDark ? 'Modo claro' : 'Modo oscuro';
+        button.setAttribute('aria-label', isDark ? 'Activar modo claro' : 'Activar modo oscuro');
+        button.setAttribute('aria-pressed', String(isDark));
+      });
+      document.querySelector('meta[name="theme-color"]').content = isDark ? '#0b1220' : '#ffffff';
+    }
+
+    document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+      button.addEventListener('click', () => {
+        const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        localStorage.setItem('molecular-inventory-theme', theme);
+        document.documentElement.dataset.theme = theme;
+        syncThemeControls();
+      });
+    });
+    syncThemeControls();
 
     document.getElementById('loginForm').addEventListener('submit', async event => {
       event.preventDefault();

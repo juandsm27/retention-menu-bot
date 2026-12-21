@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
+  <script>
+    (() => {
+      if (localStorage.getItem('molecular-inventory-theme') === 'dark') {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    })();
+  </script>
   <title>Administración · Belzona</title>
   <style>
     :root {
@@ -19,9 +26,26 @@
       --muted: #5d7185;
       --danger: #c62828;
       --ok: #167447;
+      --warning: #8a5b00;
       --radius: 16px;
       --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       color-scheme: light;
+    }
+    :root[data-theme="dark"] {
+      --brand: #4c5ff6;
+      --accent: #ff9e73;
+      --navy: #e8efff;
+      --on-brand: #fff;
+      --bg: #0b1220;
+      --panel: #111c2e;
+      --panel-2: #19283d;
+      --line: #304259;
+      --text: #e8eff7;
+      --muted: #a8b7ca;
+      --danger: #ff858b;
+      --ok: #74e0a9;
+      --warning: #f5c96e;
+      color-scheme: dark;
     }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
@@ -48,6 +72,9 @@
     .login-card { width: min(100% - 32px, 430px); margin: 10vh auto; padding: 28px; }
     .login-logo { display: block; width: min(100%, 280px); max-height: 120px; margin: 0 auto 18px; object-fit: contain; }
     .login-card button { width: 100%; margin-top: 14px; }
+    .login-theme-row { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+    .login-card .theme-toggle { width: auto; margin: 0; }
+    .theme-toggle { min-height: 38px; padding: 7px 12px; font-size: 12px; white-space: nowrap; }
     .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
     .topbar-actions { display: flex; align-items: center; gap: 10px; }
     .topbar-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -66,7 +93,7 @@
     .consultant-actions { align-items: flex-end; }
     .consultant-actions > button { min-height: 44px; }
     .badge { display: inline-flex; padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--accent); font-size: 11px; font-weight: 750; }
-    .badge.pending, .badge.new { color: #8a5b00; }
+    .badge.pending, .badge.new { color: var(--warning); }
     .badge.approved, .badge.invoiced { color: var(--ok); }
     .badge.rejected, .badge.cancelled { color: var(--danger); }
     .admin-tabs { display: flex; gap: 8px; margin: 14px 0; overflow-x: auto; padding: 3px 2px 8px; }
@@ -150,6 +177,9 @@
 </head>
 <body>
   <main id="loginView" class="login-card">
+    <div class="login-theme-row">
+      <button class="theme-toggle secondary" type="button" data-theme-toggle aria-label="Activar modo oscuro" aria-pressed="false">Modo oscuro</button>
+    </div>
     <img class="login-logo" src="/static/images/molecular.png" alt="Molecular de Occidente C.A. · Belzona">
     <h1>Administración Belzona</h1>
     <p class="muted small">Ingresa con la contraseña de la única cuenta administrativa configurada.</p>
@@ -168,6 +198,7 @@
         <h1>Administración</h1>
       </div>
       <div class="topbar-actions">
+        <button class="theme-toggle secondary" type="button" data-theme-toggle aria-label="Activar modo oscuro" aria-pressed="false">Modo oscuro</button>
         <a href="/" target="_blank" rel="noopener">Ver portal de consultores ↗</a>
         <button id="logoutButton" class="danger" type="button">Cerrar sesión</button>
       </div>
@@ -659,6 +690,26 @@
         message.hidden = false;
       }
     });
+
+    function syncThemeControls() {
+      const isDark = document.documentElement.dataset.theme === 'dark';
+      document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+        button.textContent = isDark ? 'Modo claro' : 'Modo oscuro';
+        button.setAttribute('aria-label', isDark ? 'Activar modo claro' : 'Activar modo oscuro');
+        button.setAttribute('aria-pressed', String(isDark));
+      });
+      document.querySelector('meta[name="theme-color"]').content = isDark ? '#0b1220' : '#ffffff';
+    }
+
+    document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+      button.addEventListener('click', () => {
+        const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        localStorage.setItem('molecular-inventory-theme', theme);
+        document.documentElement.dataset.theme = theme;
+        syncThemeControls();
+      });
+    });
+    syncThemeControls();
 
     document.getElementById('logoutButton').addEventListener('click', logout);
     document.getElementById('adminTabs').addEventListener('click', event => {
