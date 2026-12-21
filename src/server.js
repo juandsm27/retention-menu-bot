@@ -252,24 +252,27 @@ function createApp() {
     document.on('error', error => res.destroy(error));
     document.pipe(res);
 
-    document.fillColor('#071b33').font('Helvetica-Bold').fontSize(22).text('Belzona');
-    document.fillColor('#5d7185').font('Helvetica').fontSize(10).text('COTIZACIÓN COMERCIAL · NO ES FACTURA', 48, 80);
-    document.moveDown(1.2);
-    document.fillColor('#102a43').font('Helvetica-Bold').fontSize(16).text(order.quoteNumber);
-    document.font('Helvetica').fontSize(10).text(`Fecha: ${new Date(order.quoteCreatedAt).toLocaleDateString('es-US')}`);
-    document.text(`Consultor: ${order.consultantName}`);
-    document.text(`Empresa: ${order.companyName}`);
+    document.image(path.join(__dirname, '..', 'public', 'images', 'molecular.png'), 48, 32, { fit: [210, 94] });
+    document.fillColor('#c2410c').font('Helvetica-Bold').fontSize(10)
+      .text('COTIZACIÓN COMERCIAL · NO ES FACTURA', 300, 42, { width: 247, align: 'right' });
+    document.fillColor('#091b4a').font('Helvetica-Bold').fontSize(16)
+      .text(order.quoteNumber, 300, 61, { width: 247, align: 'right' });
+    document.fillColor('#5d7185').font('Helvetica').fontSize(10)
+      .text(`Fecha: ${new Date(order.quoteCreatedAt).toLocaleDateString('es-US')}`, 300, 84, { width: 247, align: 'right' });
+    document.fillColor('#102a43').font('Helvetica').fontSize(10)
+      .text(`Consultor: ${order.consultantName}`, 48, 137, { width: 499 });
+    document.text(`Empresa: ${order.companyName}`, 48, 152, { width: 499 });
 
-    let y = 172;
+    let y = 184;
     const drawTableHeader = () => {
-      document.fillColor('#0759a5').font('Helvetica-Bold').fontSize(9);
+      document.fillColor('#1716df').font('Helvetica-Bold').fontSize(9);
       document.text('SKU', 48, y, { width: 82 });
       document.text('Producto', 134, y, { width: 194 });
       document.text('Cant.', 332, y, { width: 36, align: 'right' });
       document.text('Unitario', 372, y, { width: 74, align: 'right' });
       document.text('Importe', 450, y, { width: 96, align: 'right' });
       y += 20;
-      document.moveTo(48, y).lineTo(547, y).strokeColor('#d9d4e2').stroke();
+      document.moveTo(48, y).lineTo(547, y).strokeColor('#d3e0ed').stroke();
       y += 10;
     };
     drawTableHeader();
@@ -291,7 +294,7 @@ function createApp() {
       document.addPage();
       y = 60;
     }
-    document.moveTo(340, y).lineTo(547, y).strokeColor('#d9d4e2').stroke();
+    document.moveTo(340, y).lineTo(547, y).strokeColor('#d3e0ed').stroke();
     y += 16;
     const subtotal = Number.isFinite(order.subtotal) ? order.subtotal : order.total;
     const discountAmount = Number.isFinite(order.discountAmount) ? order.discountAmount : 0;
@@ -299,7 +302,7 @@ function createApp() {
     document.text('Subtotal', 372, y, { width: 74, align: 'right' });
     document.text(`USD ${subtotal.toFixed(2)}`, 450, y, { width: 96, align: 'right' });
     y += 17;
-    document.fillColor('#0759a5').font('Helvetica').fontSize(10);
+    document.fillColor('#c2410c').font('Helvetica').fontSize(10);
     document.text(`Descuento (${order.discountPercent || 0}%)`, 372, y, { width: 74, align: 'right' });
     document.text(`- USD ${discountAmount.toFixed(2)}`, 450, y, { width: 96, align: 'right' });
     y += 19;

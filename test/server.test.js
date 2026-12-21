@@ -50,6 +50,9 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   const legacyProductImage = await fetch(`${baseUrl}/static/images/lines/1000.svg`);
   assert.equal(legacyProductImage.status, 200);
   assert.match(legacyProductImage.headers.get('content-type'), /image\/svg\+xml/);
+  const companyLogo = await fetch(`${baseUrl}/static/images/molecular.png`);
+  assert.equal(companyLogo.status, 200);
+  assert.match(companyLogo.headers.get('content-type'), /image\/png/);
 
   const adminLogin = await fetch(`${baseUrl}/api/admin/login`, {
     method: 'POST',

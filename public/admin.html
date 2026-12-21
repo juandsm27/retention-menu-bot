@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
   <title>Administración · Belzona</title>
   <style>
     :root {
-      --brand: #087de0;
-      --accent: #0759a5;
-      --navy: #071b33;
+      --brand: #1716df;
+      --accent: #c2410c;
+      --navy: #091b4a;
       --on-brand: #fff;
-      --bg: #f4f8fc;
+      --bg: #fff;
       --panel: #fff;
-      --panel-2: #edf4fb;
+      --panel-2: #f3f7fc;
       --line: #d3e0ed;
       --text: #102a43;
       --muted: #5d7185;
@@ -45,9 +46,12 @@
     .small { font-size: 12px; }
     .login-card, .panel, .consultant-card, .order-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 14px 40px #0003; }
     .login-card { width: min(100% - 32px, 430px); margin: 10vh auto; padding: 28px; }
+    .login-logo { display: block; width: min(100%, 280px); max-height: 120px; margin: 0 auto 18px; object-fit: contain; }
     .login-card button { width: 100%; margin-top: 14px; }
     .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
     .topbar-actions { display: flex; align-items: center; gap: 10px; }
+    .topbar-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .topbar-brand img { display: block; width: auto; height: 48px; max-width: 200px; object-fit: contain; }
     .topbar h1 { margin: 0; color: var(--text); }
     .container { width: min(1400px, 100%); margin: 0 auto; padding: 20px 24px; }
     .panel { margin-bottom: 16px; padding: 20px; }
@@ -112,8 +116,10 @@
       .product-create-form button { grid-column: 1 / -1; }
     }
     @media (max-width: 600px) {
-      .topbar { align-items: flex-start; padding: 12px 14px; }
-      .topbar h1 { font-size: 18px; }
+      .topbar { align-items: flex-start; flex-wrap: wrap; padding: 12px 14px; }
+      .topbar-brand { gap: 8px; }
+      .topbar-brand img { height: 40px; max-width: 120px; }
+      .topbar h1 { font-size: 17px; }
       .topbar-actions { flex-direction: column-reverse; align-items: flex-end; gap: 5px; }
       .topbar-actions button, .topbar-actions a { min-height: 38px; padding: 7px 10px; }
       .container { padding: 12px; }
@@ -142,6 +148,7 @@
 </head>
 <body>
   <main id="loginView" class="login-card">
+    <img class="login-logo" src="/static/images/molecular.png" alt="Molecular de Occidente C.A. · Belzona">
     <h1>Administración Belzona</h1>
     <p class="muted small">Ingresa con la contraseña de la única cuenta administrativa configurada.</p>
     <form id="loginForm">
@@ -154,7 +161,10 @@
 
   <div id="adminView" hidden>
     <header class="topbar">
-      <h1>Administración Belzona</h1>
+      <div class="topbar-brand">
+        <img src="/static/images/molecular.png" alt="Molecular de Occidente C.A. · Belzona">
+        <h1>Administración</h1>
+      </div>
       <div class="topbar-actions">
         <a href="/" target="_blank" rel="noopener">Ver portal de consultores ↗</a>
         <button id="logoutButton" class="danger" type="button">Cerrar sesión</button>
