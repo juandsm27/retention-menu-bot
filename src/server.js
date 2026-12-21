@@ -29,7 +29,9 @@ function createApp() {
   // ---------- Guest side ----------
   app.get('/', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'guest.html')));
   app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'admin.html')));
-  app.get('/api/products', (req, res) => res.json({ products: db.products }));
+  app.get('/api/products', (req, res) => res.json({
+    products: db.products.map(({ id, name, description, stock }) => ({ id, name, description, stock })),
+  }));
 
   app.post('/api/orders', (req, res) => {
     const body = req.body || {};
@@ -66,7 +68,15 @@ function createApp() {
     }
     db.orders.push(order);
     store.save();
-    res.json({ order: { id: order.id, number: order.number, total, items: orderItems, customerName: order.customerName, status: order.status } });
+    res.json({
+      order: {
+        id: order.id,
+        number: order.number,
+        items: orderItems.map(({ id, name, qty }) => ({ id, name, qty })),
+        customerName: order.customerName,
+        status: order.status,
+      },
+    });
   });
 
   // ---------- Admin ----------

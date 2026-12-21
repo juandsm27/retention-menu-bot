@@ -31,6 +31,10 @@ test('buyer requests reserve stock until management cancels them', async t => {
   assert.equal(adminPage.status, 200);
   assert.match(await adminPage.text(), /Gestión de solicitudes/);
 
+  const productImage = await fetch(`${baseUrl}/static/images/products/cafe.jpg`);
+  assert.equal(productImage.status, 200);
+  assert.match(productImage.headers.get('content-type'), /image\/jpeg/);
+
   const login = await fetch(`${baseUrl}/api/admin/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -38,6 +42,10 @@ test('buyer requests reserve stock until management cancels them', async t => {
   });
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie').split(';')[0];
+  const adminInventory = await (await fetch(`${baseUrl}/api/admin/products`, {
+    headers: { Cookie: cookie },
+  })).json();
+  assert.equal(adminInventory.products[0].price, 18);
 
   const previousNodeEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = 'production';
@@ -69,6 +77,7 @@ test('buyer requests reserve stock until management cancels them', async t => {
 
   const initialInventory = await (await fetch(`${baseUrl}/api/products`)).json();
   const product = initialInventory.products[0];
+  assert.equal('price' in product, false);
   const request = await fetch(`${baseUrl}/api/orders`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -77,6 +86,8 @@ test('buyer requests reserve stock until management cancels them', async t => {
   assert.equal(request.status, 200);
   const { order } = await request.json();
   assert.equal(order.status, 'new');
+  assert.equal('total' in order, false);
+  assert.equal('price' in order.items[0], false);
 
   const reservedInventory = await (await fetch(`${baseUrl}/api/products`)).json();
   assert.equal(reservedInventory.products[0].stock, product.stock - 2);
