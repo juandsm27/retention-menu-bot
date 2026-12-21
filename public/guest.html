@@ -42,10 +42,9 @@
     a { color: var(--accent); }
     .muted { color: var(--muted); }
     .small { font-size: 13px; }
-    .shell-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--navy); }
-    .shell-header .muted { color: #c5d5e5; }
-    .brand-mark { color: #fff; font-size: 18px; font-weight: 800; letter-spacing: .04em; }
-    .brand-mark span { color: #4da8ff; font-weight: 500; }
+    .shell-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
+    .brand-mark { color: var(--navy); font-size: 18px; font-weight: 800; letter-spacing: .04em; }
+    .brand-mark span { color: var(--accent); font-weight: 500; }
     .auth-view { width: min(100% - 32px, 480px); margin: clamp(36px, 9vh, 100px) auto; }
     .auth-card, .panel, .product-card, .assistant-panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 16px 44px #0003; }
     .auth-card { padding: clamp(20px, 5vw, 32px); }
@@ -56,12 +55,12 @@
     .auth-form button { width: 100%; margin-top: 18px; }
     .form-message { min-height: 1.5em; margin: 12px 0 0; color: var(--accent); }
     .form-message.error { color: var(--danger); }
-    .portal-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 24px; border-bottom: 1px solid var(--navy); background: var(--navy); }
-    .portal-header h1 { color: #fff; }
-    .portal-header .muted { color: #c5d5e5; }
+    .portal-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
+    .portal-header h1 { color: var(--text); }
+    .portal-header .muted { color: var(--muted); }
     .portal-header .button-group { display: flex; align-items: center; gap: 16px; }
-    .identity { color: #c5d5e5; font-size: 13px; text-align: right; }
-    .identity strong { display: block; color: #fff; font-size: 14px; }
+    .identity { color: var(--muted); font-size: 13px; text-align: right; }
+    .identity strong { display: block; color: var(--text); font-size: 14px; }
     .portal-main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; width: min(1400px, 100%); margin: 0 auto; padding: 22px; }
     .panel { padding: 20px; }
     .catalog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
