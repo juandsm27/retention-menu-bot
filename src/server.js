@@ -9,7 +9,7 @@ const U = require('./util');
 
 const ADMIN_COOKIE = 'rmb_admin';
 const CONSULTANT_COOKIE = 'rmb_consultant';
-const CATALOG_VERSION = 2;
+const CATALOG_VERSION = 3;
 const SESSION_AGE = 30 * 24 * 60 * 60;
 const TIER_IDS = ['level1', 'level2', 'level3'];
 const scrypt = promisify(crypto.scrypt);
@@ -71,13 +71,23 @@ function initializeCatalog(db) {
     return;
   }
 
-  const knownSkus = new Set(db.products.map(product => product.sku).filter(Boolean));
-  for (const product of db.products) product.active = false;
-  for (const product of defaultProducts()) {
-    if (!knownSkus.has(product.sku)) db.products.push(product);
+  const previousCatalogVersion = db.meta.catalogVersion || 0;
+  if (previousCatalogVersion < 2) {
+    const knownSkus = new Set(db.products.map(product => product.sku).filter(Boolean));
+    for (const product of db.products) product.active = false;
+    for (const product of defaultProducts()) {
+      if (!knownSkus.has(product.sku)) db.products.push(product);
+    }
+    for (const order of db.orders) {
+      if (!order.consultantId) order.legacy = true;
+    }
   }
-  for (const order of db.orders) {
-    if (!order.consultantId) order.legacy = true;
+  if (previousCatalogVersion <= 2) {
+    for (const product of db.products) {
+      if (product.active === false) continue;
+      product.stock = 10;
+      product.price = Math.floor(Math.random() * 51) + 10;
+    }
   }
   db.meta.catalogVersion = CATALOG_VERSION;
   store.saveNow();

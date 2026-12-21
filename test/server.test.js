@@ -124,8 +124,10 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   const activeProducts = migratedProducts.products.filter(product => product.active !== false);
   assert.equal(activeProducts.length, 64);
   assert.equal(new Set(activeProducts.map(product => product.line)).size, 9);
-  assert.ok(activeProducts.every(product => product.stock === 0 && product.price === null));
-  assert.equal(store.get().meta.catalogVersion, 2);
+  assert.ok(activeProducts.every(product =>
+    product.stock === 10 && Number.isInteger(product.price) && product.price >= 10 && product.price <= 60
+  ));
+  assert.equal(store.get().meta.catalogVersion, 3);
   assert.ok(migratedProducts.products.some(product => product.sku === 'MO-BEL-1111-1KG'));
   assert.ok(migratedProducts.products.some(product => product.sku === 'MO-BEL-9621-KIT-3D'));
   assert.ok(migratedProducts.products.some(product => product.sku === 'MO-CEMENT-RAPID-FINO-22KG'));
@@ -137,6 +139,13 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   assert.equal(archivedSample.price, null);
   assert.equal(archivedSample.stock, 7);
   assert.equal(migratedDb.orders.find(order => order.id === 'legacy-order').legacy, true);
+
+  for (const product of migratedDb.products) {
+    if (product.active === false) continue;
+    product.stock = 0;
+    product.price = null;
+  }
+  store.saveNow();
 
   const registration = await fetch(`${baseUrl}/api/consultants/register`, {
     method: 'POST',
@@ -515,4 +524,27 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   assert.equal((await archivedProductQuote.json()).order.total, 39.6);
 
   assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 12);
+
+  const activeProductsBeforeV3Migration = store.get().products.filter(product => product.active !== false);
+  const activeProductIds = activeProductsBeforeV3Migration.map(product => product.id);
+  store.get().meta.catalogVersion = 2;
+  for (const product of activeProductsBeforeV3Migration) {
+    product.stock = 0;
+    product.price = null;
+  }
+  store.saveNow();
+  createApp();
+
+  const version3Products = store.get().products.filter(product => product.active !== false);
+  assert.equal(store.get().meta.catalogVersion, 3);
+  assert.deepEqual(version3Products.map(product => product.id), activeProductIds);
+  assert.ok(version3Products.every(product =>
+    product.stock === 10 && Number.isInteger(product.price) && product.price >= 10 && product.price <= 60
+  ));
+  const migratedPrices = version3Products.map(product => product.price);
+  createApp();
+  assert.deepEqual(
+    store.get().products.filter(product => product.active !== false).map(product => product.price),
+    migratedPrices
+  );
 });
