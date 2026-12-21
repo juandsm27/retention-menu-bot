@@ -6,20 +6,21 @@
   <title>Belzona · Portal de consultores</title>
   <style>
     :root {
-      --brand: #8b5cf6;
-      --accent: #c4b5fd;
+      --brand: #087de0;
+      --accent: #0759a5;
+      --navy: #071b33;
       --on-brand: #fff;
-      --bg: #0a0810;
-      --panel: #14111c;
-      --panel-2: #1d1a26;
-      --line: #2c2740;
-      --text: #f3f0fa;
-      --muted: #a39cb8;
-      --danger: #fb7185;
-      --ok: #86efac;
+      --bg: #f4f8fc;
+      --panel: #fff;
+      --panel-2: #edf4fb;
+      --line: #d3e0ed;
+      --text: #102a43;
+      --muted: #5d7185;
+      --danger: #c62828;
+      --ok: #167447;
       --radius: 16px;
       --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      color-scheme: dark;
+      color-scheme: light;
     }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
@@ -41,9 +42,10 @@
     a { color: var(--accent); }
     .muted { color: var(--muted); }
     .small { font-size: 13px; }
-    .shell-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 90%, transparent); }
-    .brand-mark { color: var(--text); font-size: 18px; font-weight: 800; letter-spacing: .04em; }
-    .brand-mark span { color: var(--accent); font-weight: 500; }
+    .shell-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--navy); }
+    .shell-header .muted { color: #c5d5e5; }
+    .brand-mark { color: #fff; font-size: 18px; font-weight: 800; letter-spacing: .04em; }
+    .brand-mark span { color: #4da8ff; font-weight: 500; }
     .auth-view { width: min(100% - 32px, 480px); margin: clamp(36px, 9vh, 100px) auto; }
     .auth-card, .panel, .product-card, .assistant-panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 16px 44px #0003; }
     .auth-card { padding: clamp(20px, 5vw, 32px); }
@@ -54,10 +56,10 @@
     .auth-form button { width: 100%; margin-top: 18px; }
     .form-message { min-height: 1.5em; margin: 12px 0 0; color: var(--accent); }
     .form-message.error { color: var(--danger); }
-    .portal-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 24px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); }
+    .portal-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 24px; border-bottom: 1px solid var(--navy); background: var(--navy); }
     .portal-header .button-group { display: flex; align-items: center; gap: 16px; }
-    .identity { color: var(--muted); font-size: 13px; text-align: right; }
-    .identity strong { display: block; color: var(--text); font-size: 14px; }
+    .identity { color: #c5d5e5; font-size: 13px; text-align: right; }
+    .identity strong { display: block; color: #fff; font-size: 14px; }
     .portal-main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; width: min(1400px, 100%); margin: 0 auto; padding: 22px; }
     .panel { padding: 20px; }
     .catalog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
@@ -100,7 +102,7 @@
     .payment-form button { flex: 0 0 auto; }
     .toast { position: fixed; left: 50%; bottom: 20px; z-index: 40; max-width: calc(100% - 32px); padding: 11px 16px; transform: translateX(-50%); border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); box-shadow: 0 8px 28px #0006; }
     .assistant-widget { position: fixed; right: 20px; bottom: 20px; z-index: 20; }
-    .assistant-launcher { box-shadow: 0 10px 30px #8b5cf644; }
+    .assistant-launcher { box-shadow: 0 10px 30px #087de044; }
     .assistant-panel { position: absolute; right: 0; bottom: 60px; display: flex; flex-direction: column; width: min(390px, calc(100vw - 32px)); height: min(580px, calc(100dvh - 100px)); min-height: 340px; overflow: hidden; box-shadow: 0 24px 70px #0009; }
     .assistant-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 15px; border-bottom: 1px solid var(--line); }
     .assistant-heading h2 { margin: 0; font-size: 16px; }
