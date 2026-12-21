@@ -12,6 +12,7 @@ const EMPTY = () => ({
   orders: [],
   consultants: [],
   receipts: [],
+  stockMovements: [],
   meta: {
     secret: crypto.randomBytes(32).toString('hex'),
     catalogVersion: 0,

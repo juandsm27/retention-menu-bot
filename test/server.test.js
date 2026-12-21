@@ -126,6 +126,7 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   assert.deepEqual(emptyCatalog.products, []);
 
   const targetProduct = migratedProducts.products.find(product => product.sku === 'BEL-1111-1KG');
+  const secondProduct = migratedProducts.products.find(product => product.sku === 'BEL-1111-2KG');
   const receiptResponse = await adminFetch('/api/admin/receipts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -138,12 +139,49 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   const receipt = (await receiptResponse.json()).receipt;
   assert.equal(receipt.items[0].qty, 12);
 
+  const bulkReceipt = await adminFetch('/api/admin/stock-movements', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      direction: 'in',
+      reference: 'BULK-IN-1',
+      items: [{ id: targetProduct.id, qty: 5 }, { id: secondProduct.id, qty: 10 }],
+    }),
+  });
+  assert.equal(bulkReceipt.status, 201);
+
+  const rejectedBulkRemoval = await adminFetch('/api/admin/stock-movements', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      direction: 'out',
+      reference: 'BULK-OUT-FAIL',
+      items: [{ id: targetProduct.id, qty: 18 }, { id: secondProduct.id, qty: 5 }],
+    }),
+  });
+  assert.equal(rejectedBulkRemoval.status, 409);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 17);
+  assert.equal(store.get().products.find(product => product.id === secondProduct.id).stock, 10);
+
+  const bulkRemoval = await adminFetch('/api/admin/stock-movements', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      direction: 'out',
+      reference: 'BULK-OUT-1',
+      items: [{ id: targetProduct.id, qty: 2 }, { id: secondProduct.id, qty: 3 }],
+    }),
+  });
+  assert.equal(bulkRemoval.status, 201);
+  const movementHistory = await (await adminFetch('/api/admin/stock-movements')).json();
+  assert.equal(movementHistory.movements[0].direction, 'out');
+  assert.equal(movementHistory.movements[0].reference, 'BULK-OUT-1');
+  assert.equal(movementHistory.movements.find(movement => movement.reference === 'REC-100').direction, 'in');
+
   const catalogResponse = await consultantFetch('/api/consultants/products');
   const catalog = await catalogResponse.json();
-  assert.equal(catalog.products.length, 1);
-  assert.equal('price' in catalog.products[0], false);
-  assert.equal('stock' in catalog.products[0], false);
-  assert.equal(catalog.products[0].available, true);
+  assert.equal(catalog.products.length, 2);
+  assert.ok(catalog.products.every(product => !('price' in product) && !('stock' in product) && product.available));
 
   const orderResponse = await consultantFetch('/api/consultants/orders', {
     method: 'POST',
@@ -161,12 +199,48 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   assert.equal(order.consultantId, consultantId);
   assert.equal(order.status, 'new');
 
+  const archiveOpenProduct = await adminFetch(`/api/admin/products/${targetProduct.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active: false }),
+  });
+  assert.equal(archiveOpenProduct.status, 409);
+
+  const quoteBeforeAcceptance = await adminFetch(`/api/admin/orders/${order.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'issue_quote' }),
+  });
+  assert.equal(quoteBeforeAcceptance.status, 409);
+
+  const acceptOrder = await adminFetch(`/api/admin/orders/${order.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'accept' }),
+  });
+  assert.equal(acceptOrder.status, 200);
+  assert.equal((await acceptOrder.json()).order.status, 'accepted');
+
+  const acceptAgain = await adminFetch(`/api/admin/orders/${order.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'accept' }),
+  });
+  assert.equal(acceptAgain.status, 409);
+
   const quoteBeforePrice = await adminFetch(`/api/admin/orders/${order.id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'issue_quote' }),
   });
   assert.equal(quoteBeforePrice.status, 409);
+
+  const quoteWithoutInvoiceReference = await adminFetch(`/api/admin/orders/${order.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'confirm_payment' }),
+  });
+  assert.equal(quoteWithoutInvoiceReference.status, 409);
 
   const priceUpdate = await adminFetch(`/api/admin/products/${targetProduct.id}`, {
     method: 'PATCH',
@@ -181,9 +255,10 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
     body: JSON.stringify({ action: 'issue_quote' }),
   });
   assert.equal(issueQuote.status, 200);
-  const quotedOrder = (await issueQuote.json()).order;
-  assert.equal(quotedOrder.status, 'quoted');
-  assert.equal(quotedOrder.total, 376.5);
+  assert.equal((await issueQuote.json()).order.status, 'quoted');
+
+  assert.equal((await (await adminFetch('/api/admin/orders')).json()).orders
+    .find(item => item.id === order.id).total, 376.5);
 
   const quotePdf = await consultantFetch(`/api/consultants/orders/${order.id}/quote.pdf`);
   assert.equal(quotePdf.status, 200);
@@ -221,5 +296,98 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
     body: JSON.stringify({ action: 'cancel' }),
   });
   assert.equal(cancelResponse.status, 200);
-  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 9);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 12);
+
+  const thirdOrderResponse = await consultantFetch('/api/consultants/orders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items: [{ id: secondProduct.id, qty: 1 }] }),
+  });
+  const thirdOrder = (await thirdOrderResponse.json()).order;
+  const acceptThirdOrder = await adminFetch(`/api/admin/orders/${thirdOrder.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'accept' }),
+  });
+  assert.equal(acceptThirdOrder.status, 200);
+
+  const secondPriceUpdate = await adminFetch(`/api/admin/products/${secondProduct.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ price: 45.25 }),
+  });
+  assert.equal(secondPriceUpdate.status, 200);
+  const thirdQuote = await adminFetch(`/api/admin/orders/${thirdOrder.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'issue_quote' }),
+  });
+  assert.equal(thirdQuote.status, 200);
+
+  const directPaymentWithoutReference = await adminFetch(`/api/admin/orders/${thirdOrder.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'confirm_payment' }),
+  });
+  assert.equal(directPaymentWithoutReference.status, 400);
+  const directPayment = await adminFetch(`/api/admin/orders/${thirdOrder.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'confirm_payment', invoiceReference: 'FAC-EXT-1002' }),
+  });
+  assert.equal(directPayment.status, 200);
+  assert.equal((await directPayment.json()).order.status, 'invoiced');
+
+  const archiveProduct = await adminFetch(`/api/admin/products/${targetProduct.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active: false }),
+  });
+  assert.equal(archiveProduct.status, 200);
+  const archivedAdminProduct = (await (await adminFetch('/api/admin/products')).json())
+    .products.find(product => product.id === targetProduct.id);
+  assert.equal(archivedAdminProduct.active, false);
+  const catalogWithoutArchived = await (await consultantFetch('/api/consultants/products')).json();
+  assert.ok(catalogWithoutArchived.products.every(product => product.id !== targetProduct.id));
+
+  const restoreProduct = await adminFetch(`/api/admin/products/${targetProduct.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active: true }),
+  });
+  assert.equal(restoreProduct.status, 200);
+
+  const createProduct = await adminFetch('/api/admin/products', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sku: 'BEL-DEMO-1KG',
+      name: 'Producto de prueba',
+      line: 2000,
+      description: 'Prueba de alta',
+    }),
+  });
+  assert.equal(createProduct.status, 201);
+  const createdProduct = (await createProduct.json()).product;
+  assert.equal(createdProduct.stock, 0);
+  assert.equal(createdProduct.price, null);
+  const duplicateProduct = await adminFetch('/api/admin/products', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sku: 'bel-demo-1kg', name: 'Duplicado', line: 2000 }),
+  });
+  assert.equal(duplicateProduct.status, 409);
+  const archiveNewProduct = await adminFetch(`/api/admin/products/${createdProduct.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active: false }),
+  });
+  assert.equal(archiveNewProduct.status, 200);
+  const restoreNewProduct = await adminFetch(`/api/admin/products/${createdProduct.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active: true }),
+  });
+  assert.equal(restoreNewProduct.status, 200);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 12);
 });

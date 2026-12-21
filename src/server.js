@@ -4,7 +4,7 @@ const { promisify } = require('util');
 const express = require('express');
 const PDFDocument = require('pdfkit');
 const store = require('./db');
-const { defaultProducts } = require('./defaults');
+const { LINE_CATALOG, defaultProducts } = require('./defaults');
 const U = require('./util');
 
 const ADMIN_COOKIE = 'rmb_admin';
@@ -156,7 +156,7 @@ function createApp() {
 
   function createQuote(order, res) {
     if (order.legacy || !order.consultantId) return bad(res, 'Este pedido pertenece al historial anterior y no se puede cotizar.', 409);
-    if (order.status !== 'new') return bad(res, 'Solo se pueden cotizar pedidos nuevos.', 409);
+    if (order.status !== 'accepted') return bad(res, 'Primero debes aceptar el pedido antes de enviar una cotización.', 409);
 
     const missingPrices = [];
     for (const item of order.items) {
@@ -415,54 +415,152 @@ function createApp() {
   });
 
   app.get('/api/admin/products', adminAuth, (req, res) => {
-    const products = db.products.filter(product => product.active !== false).sort((a, b) => a.line - b.line || a.sku.localeCompare(b.sku));
+    const products = db.products
+      .filter(product => product.active !== false || (product.sku && product.line))
+      .sort((a, b) => (Number(a.line) || 0) - (Number(b.line) || 0) ||
+        String(a.sku || '').localeCompare(String(b.sku || '')));
     res.json({ products });
   });
 
-  app.patch('/api/admin/products/:id', adminAuth, (req, res) => {
-    const product = activeProduct(req.params.id);
-    if (!product) return bad(res, 'Producto no encontrado.', 404);
-    const value = (req.body || {}).price;
-    if (value === null || value === '') {
-      product.price = null;
-    } else {
-      const price = Number(value);
+  app.post('/api/admin/products', adminAuth, (req, res) => {
+    const body = req.body || {};
+    const sku = String(body.sku || '').trim().toUpperCase();
+    const name = String(body.name || '').trim();
+    const line = LINE_CATALOG.find(item => item.number === Number(body.line));
+    const description = String(body.description || '').trim();
+    const code = String(body.code || sku).trim();
+    const priceValue = body.price;
+    let price = null;
+
+    if (!/^[A-Z0-9][A-Z0-9._-]{1,39}$/.test(sku)) return bad(res, 'El SKU debe tener entre 2 y 40 caracteres: letras, números, punto, guion o guion bajo.');
+    if (db.products.some(product => String(product.sku || '').toUpperCase() === sku)) return bad(res, 'Ya existe un producto con ese SKU.', 409);
+    if (name.length < 2 || name.length > 120) return bad(res, 'El nombre debe tener entre 2 y 120 caracteres.');
+    if (!line) return bad(res, 'Selecciona una línea válida del catálogo.');
+    if (description.length > 200 || code.length > 80) return bad(res, 'La descripción o el código supera el límite permitido.');
+    if (priceValue !== undefined && priceValue !== null && priceValue !== '') {
+      price = Number(priceValue);
       if (!Number.isFinite(price) || price <= 0) return bad(res, 'El precio debe ser mayor que cero o quedar sin configurar.');
-      product.price = roundMoney(price);
+      price = roundMoney(price);
     }
+
+    const product = {
+      id: U.newId('prd'),
+      sku,
+      code,
+      name,
+      description: description || line.name,
+      line: line.number,
+      lineName: line.name,
+      image: `/static/images/lines/${line.number}.svg`,
+      price,
+      stock: 0,
+      active: true,
+    };
+    db.products.push(product);
+    store.save();
+    res.status(201).json({ product });
+  });
+
+  app.patch('/api/admin/products/:id', adminAuth, (req, res) => {
+    const product = db.products.find(item => item.id === req.params.id);
+    if (!product) return bad(res, 'Producto no encontrado.', 404);
+    const body = req.body || {};
+    if (Object.hasOwn(body, 'price')) {
+      if (product.active === false) return bad(res, 'Restaura el producto antes de cambiar su precio.', 409);
+      if (body.price === null || body.price === '') {
+        product.price = null;
+      } else {
+        const price = Number(body.price);
+        if (!Number.isFinite(price) || price <= 0) return bad(res, 'El precio debe ser mayor que cero o quedar sin configurar.');
+        product.price = roundMoney(price);
+      }
+    }
+    if (Object.hasOwn(body, 'active')) {
+      if (typeof body.active !== 'boolean') return bad(res, 'El estado activo debe ser verdadero o falso.');
+      if (!body.active) {
+        const openOrder = db.orders.some(order =>
+          ['new', 'accepted', 'quoted', 'payment_reported'].includes(order.status) &&
+          order.items.some(item => item.id === product.id)
+        );
+        if (openOrder) return bad(res, 'Cancela o completa los pedidos abiertos de este producto antes de archivarlo.', 409);
+      }
+      product.active = body.active;
+    }
+    if (!Object.hasOwn(body, 'price') && !Object.hasOwn(body, 'active')) return bad(res, 'No se indicó ningún cambio.');
     store.save();
     res.json({ product });
   });
 
-  app.post('/api/admin/receipts', adminAuth, (req, res) => {
-    const items = Array.isArray((req.body || {}).items) ? req.body.items : [];
-    if (!items.length || items.length > 36) return bad(res, 'La recepción debe incluir entre 1 y 36 productos.');
+  function applyStockMovement(body, direction, res, legacyReceipt = false) {
+    const items = Array.isArray(body.items) ? body.items : [];
+    const reference = String(body.reference || '').trim().slice(0, 100);
+    if (!items.length || items.length > 500) return bad(res, 'El movimiento debe incluir entre 1 y 500 productos.');
+    if (!reference && !legacyReceipt) return bad(res, 'Escribe una referencia para registrar el movimiento.');
+
     const quantities = new Map();
     for (const item of items) {
       if (!item || typeof item.id !== 'string') return bad(res, 'Cada producto debe tener un identificador válido.');
       const product = activeProduct(item.id);
       const quantity = Number(item.qty);
       if (!product) return bad(res, 'Uno de los productos no está en el catálogo activo.');
-      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100000) return bad(res, 'Cada cantidad debe ser un entero entre 1 y 100000.');
-      quantities.set(product.id, (quantities.get(product.id) || 0) + quantity);
+      if (!Number.isSafeInteger(quantity) || quantity < 1) return bad(res, 'Cada cantidad debe ser un entero positivo.');
+      const total = (quantities.get(product.id) || 0) + quantity;
+      if (!Number.isSafeInteger(total)) return bad(res, 'La cantidad total supera el límite permitido.');
+      quantities.set(product.id, total);
     }
-    const receiptItems = [...quantities.entries()].map(([id, qty]) => {
+
+    const movementItems = [...quantities.entries()].map(([id, qty]) => {
       const product = activeProduct(id);
-      if (!Number.isSafeInteger(product.stock + qty)) return null;
+      if (direction === 'in' && !Number.isSafeInteger(product.stock + qty)) return null;
+      if (direction === 'out' && product.stock < qty) return null;
       return { id, sku: product.sku, name: product.name, qty };
     });
-    if (receiptItems.some(item => !item)) return bad(res, 'La cantidad supera el límite permitido.');
+    if (movementItems.some(item => !item)) {
+      return bad(res, direction === 'out'
+        ? 'No hay stock disponible suficiente para completar la salida.'
+        : 'La cantidad supera el límite permitido.', 409);
+    }
 
-    for (const item of receiptItems) activeProduct(item.id).stock += item.qty;
-    const receipt = {
-      id: U.newId('rec'),
-      reference: String((req.body || {}).reference || '').trim().slice(0, 100),
-      items: receiptItems,
-      receivedAt: new Date().toISOString(),
-    };
-    db.receipts.push(receipt);
+    for (const item of movementItems) {
+      const product = activeProduct(item.id);
+      product.stock += direction === 'in' ? item.qty : -item.qty;
+    }
+    const timestamp = new Date().toISOString();
+    if (legacyReceipt) {
+      const receipt = { id: U.newId('rec'), reference, items: movementItems, receivedAt: timestamp };
+      db.receipts.push(receipt);
+      store.save();
+      return res.status(201).json({ receipt });
+    }
+
+    const movement = { id: U.newId('mov'), direction, reference, items: movementItems, createdAt: timestamp };
+    db.stockMovements.push(movement);
     store.save();
-    res.status(201).json({ receipt });
+    return res.status(201).json({ movement });
+  }
+
+  app.post('/api/admin/stock-movements', adminAuth, (req, res) => {
+    const direction = String((req.body || {}).direction || '');
+    if (!['in', 'out'].includes(direction)) return bad(res, 'Selecciona entrada o salida de stock.');
+    applyStockMovement(req.body || {}, direction, res);
+  });
+
+  app.get('/api/admin/stock-movements', adminAuth, (req, res) => {
+    const oldReceipts = db.receipts.map(receipt => ({
+      id: receipt.id,
+      direction: 'in',
+      reference: receipt.reference,
+      items: receipt.items,
+      createdAt: receipt.receivedAt,
+    }));
+    const movements = [...oldReceipts, ...db.stockMovements]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 100);
+    res.json({ movements });
+  });
+
+  app.post('/api/admin/receipts', adminAuth, (req, res) => {
+    applyStockMovement(req.body || {}, 'in', res, true);
   });
 
   app.get('/api/admin/receipts', adminAuth, (req, res) => {
@@ -483,9 +581,18 @@ function createApp() {
     const order = db.orders.find(item => item.id === req.params.id);
     if (!order) return bad(res, 'Pedido no encontrado.', 404);
     const action = String((req.body || {}).action || '');
+    if (action === 'accept') {
+      if (order.status !== 'new' || order.legacy || !order.consultantId) {
+        return bad(res, 'Solo se pueden aceptar pedidos nuevos de consultores.', 409);
+      }
+      order.status = 'accepted';
+      order.acceptedAt = new Date().toISOString();
+      store.save();
+      return res.json({ order });
+    }
     if (action === 'issue_quote') return createQuote(order, res);
     if (action === 'cancel') {
-      if (!['new', 'quoted', 'payment_reported'].includes(order.status) || order.legacy) {
+      if (!['new', 'accepted', 'quoted', 'payment_reported'].includes(order.status) || order.legacy) {
         return bad(res, 'Este pedido ya no se puede cancelar desde la plataforma.', 409);
       }
       for (const item of order.items) {
@@ -498,7 +605,9 @@ function createApp() {
       return res.json({ order });
     }
     if (action === 'confirm_payment') {
-      if (order.status !== 'payment_reported') return bad(res, 'El consultor debe registrar el pago antes de confirmarlo.', 409);
+      if (!['quoted', 'payment_reported'].includes(order.status)) {
+        return bad(res, 'Solo puedes marcar como pagada una cotización enviada.', 409);
+      }
       const invoiceReference = String((req.body || {}).invoiceReference || '').trim().slice(0, 100);
       if (!invoiceReference) return bad(res, 'Escribe el número o referencia de la factura emitida externamente.');
       order.status = 'invoiced';
