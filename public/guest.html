@@ -43,8 +43,6 @@
     a { color: var(--brand); }
     .muted { color: var(--muted); }
     .small { font-size: 13px; }
-    .shell-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
-    .brand-logo { display: block; width: auto; height: 54px; max-width: min(320px, 48vw); object-fit: contain; object-position: left center; }
     .auth-view { width: min(100% - 32px, 480px); margin: clamp(36px, 9vh, 100px) auto; }
     .auth-card, .panel, .product-card, .assistant-panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 16px 44px #0003; }
     .auth-card { padding: clamp(20px, 5vw, 32px); }
@@ -57,7 +55,7 @@
     .form-message.error { color: var(--danger); }
     .portal-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
     .portal-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-    .portal-brand .brand-logo { height: 48px; max-width: 200px; }
+    .portal-brand .brand-logo { display: block; width: auto; height: 64px; max-width: 260px; object-fit: contain; object-position: left center; }
     .portal-brand-copy h1 { margin-bottom: 2px; }
     .portal-header h1 { color: var(--text); }
     .portal-header .muted { color: var(--muted); }
@@ -131,10 +129,10 @@
       .orders-panel { grid-row: 3; }
     }
     @media (max-width: 560px) {
-      .shell-header, .portal-header { padding: 12px 15px; }
+      .portal-header { padding: 12px 15px; }
       .portal-header { align-items: flex-start; flex-wrap: wrap; }
       .portal-brand { gap: 8px; }
-      .portal-brand .brand-logo { height: 40px; max-width: 120px; }
+      .portal-brand .brand-logo { height: 50px; max-width: 145px; }
       .portal-brand-copy h1 { font-size: 16px; }
       .portal-header .button-group { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
       .portal-header button { min-height: 40px; padding: 8px 12px; }
@@ -154,11 +152,6 @@
   </style>
 </head>
 <body>
-  <header class="shell-header">
-    <img class="brand-logo" src="/static/images/molecular.png" alt="Molecular de Occidente C.A. · Belzona">
-    <span class="muted small">Inventario y pedidos</span>
-  </header>
-
   <main id="authView" class="auth-view">
     <section class="auth-card">
       <h1>Portal de consultores</h1>
