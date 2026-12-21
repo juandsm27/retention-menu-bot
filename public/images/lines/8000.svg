@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#152a38"/><stop offset="1" stop-color="#10121f"/></linearGradient>
+    <linearGradient id="bottle" x2="0" y2="1"><stop stop-color="#8ec8e3"/><stop offset="1" stop-color="#39769b"/></linearGradient>
+  </defs>
+  <rect width="480" height="320" rx="24" fill="url(#bg)"/>
+  <circle cx="380" cy="65" r="118" fill="#56add0" opacity=".16"/>
+  <path d="M206 106h68v26l22 18v96a16 16 0 0 1-16 16h-80a16 16 0 0 1-16-16v-96l22-18z" fill="url(#bottle)"/>
+  <path d="M217 106V88h46v18M218 175h44v42h-44z" fill="none" stroke="#d2f3ff" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M229 193h22M240 182v22" stroke="#d2f3ff" stroke-width="5" stroke-linecap="round"/>
+  <path d="m322 164 21 21-48 48-21-21z" fill="#bdd5e0"/>
+  <circle cx="333" cy="175" r="26" fill="none" stroke="#8bd3e4" stroke-width="9"/>
+  <text x="32" y="278" fill="#e0f7ff" font-family="system-ui,sans-serif" font-size="15" font-weight="700" letter-spacing="2">LÍNEA 8000</text>
+  <text x="32" y="298" fill="#a9c5d0" font-family="system-ui,sans-serif" font-size="12">SISTEMAS LUBRICANTES</text>
+</svg>

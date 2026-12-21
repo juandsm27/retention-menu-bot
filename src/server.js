@@ -1,174 +1,521 @@
+const crypto = require('crypto');
 const path = require('path');
+const { promisify } = require('util');
 const express = require('express');
+const PDFDocument = require('pdfkit');
 const store = require('./db');
 const { defaultProducts } = require('./defaults');
 const U = require('./util');
 
-const COOKIE = 'rmb_admin';
+const ADMIN_COOKIE = 'rmb_admin';
+const CONSULTANT_COOKIE = 'rmb_consultant';
+const CATALOG_VERSION = 1;
+const SESSION_AGE = 30 * 24 * 60 * 60;
+const scrypt = promisify(crypto.scrypt);
 const hits = new Map();
+
 function rateLimit(limit, windowMs) {
   return (req, res, next) => {
-    const key = `${req.path}:${req.ip}`, now = Date.now();
-    const arr = (hits.get(key) || []).filter(t => now - t < windowMs);
-    if (arr.length >= limit) return res.status(429).json({ error: 'Demasiadas solicitudes' });
-    arr.push(now); hits.set(key, arr); next();
+    const key = `${req.path}:${req.ip}`;
+    const now = Date.now();
+    const recent = (hits.get(key) || []).filter(time => now - time < windowMs);
+    if (recent.length >= limit) {
+      res.setHeader('Retry-After', String(Math.ceil(windowMs / 1000)));
+      return res.status(429).json({ error: 'Demasiados intentos. Espera antes de volver a intentarlo.' });
+    }
+    recent.push(now);
+    hits.set(key, recent);
+    next();
   };
+}
+
+function initializeCatalog(db) {
+  if (db.meta.catalogVersion === CATALOG_VERSION) return;
+
+  const knownSkus = new Set(db.products.map(product => product.sku).filter(Boolean));
+  for (const product of db.products) product.active = false;
+  for (const product of defaultProducts()) {
+    if (!knownSkus.has(product.sku)) db.products.push(product);
+  }
+  for (const order of db.orders) {
+    if (!order.consultantId) order.legacy = true;
+  }
+  db.meta.catalogVersion = CATALOG_VERSION;
+  store.saveNow();
+}
+
+function safeConsultant(consultant) {
+  return {
+    id: consultant.id,
+    name: consultant.name,
+    company: consultant.company,
+    email: consultant.email,
+    status: consultant.status,
+    createdAt: consultant.createdAt,
+  };
+}
+
+function roundMoney(value) {
+  return Math.round(value * 100) / 100;
+}
+
+function publicOrder(order) {
+  const result = {
+    id: order.id,
+    number: order.number,
+    status: order.status,
+    createdAt: order.createdAt,
+    items: order.items.map(({ id, sku, name, qty }) => ({ id, sku, name, qty })),
+  };
+  if (order.quoteNumber) {
+    result.quoteNumber = order.quoteNumber;
+    result.quoteCreatedAt = order.quoteCreatedAt;
+    result.total = order.total;
+    result.items = order.items.map(({ id, sku, name, qty, price, lineTotal }) => ({
+      id, sku, name, qty, price, lineTotal,
+    }));
+  }
+  if (order.paymentReportedAt) result.paymentReportedAt = order.paymentReportedAt;
+  if (order.invoiceReference) {
+    result.invoiceReference = order.invoiceReference;
+    result.invoiceRecordedAt = order.invoiceRecordedAt;
+  }
+  return result;
 }
 
 function createApp() {
   const db = store.load();
-  // Seed the sample inventory on first run (same pattern as the menu bot's sample menu).
-  if (!db.products.length) { db.products = defaultProducts(); store.saveNow(); }
+  initializeCatalog(db);
 
   const app = express();
-  app.use(express.json({ limit: '2mb' }));
-  const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
+  app.use(express.json({ limit: '1mb' }));
+  const bad = (res, message, status = 400) => res.status(status).json({ error: message });
 
-  app.get('/health', (req, res) => res.status(200).send('ok'));
-
-  // ---------- Guest side ----------
-  app.get('/', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'guest.html')));
-  app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'admin.html')));
-  app.get('/api/products', (req, res) => res.json({
-    products: db.products.map(({ id, name, description, stock }) => ({ id, name, description, stock })),
-  }));
-
-  app.post('/api/orders', (req, res) => {
-    const body = req.body || {};
-    const items = Array.isArray(body.items) ? body.items : [];
-    if (!items.length) return bad(res, 'El pedido está vacío');
-    // Validate and combine repeated ids before touching stock.
-    const byId = new Map();
-    for (const it of items) {
-      if (!it || typeof it.id !== 'string') return bad(res, 'Cada artículo necesita un id');
-      const p = db.products.find(p => p.id === it.id);
-      if (!p) return bad(res, `Producto no encontrado: ${it.id}`);
-      const qty = Number(it.qty);
-      if (!Number.isInteger(qty) || qty < 1) return bad(res, 'La cantidad debe ser un entero >= 1');
-      const cur = byId.get(it.id) || { product: p, qty: 0 };
-      cur.qty += qty;
-      byId.set(it.id, cur);
+  function readSession(req, cookieName) {
+    const raw = (req.get('cookie') || '').split(/;\s*/).find(cookie => cookie.startsWith(`${cookieName}=`));
+    if (!raw) return null;
+    let token;
+    try {
+      token = decodeURIComponent(raw.slice(cookieName.length + 1));
+    } catch {
+      return null;
     }
-    const orderItems = [...byId.values()].map(l => ({ id: l.product.id, name: l.product.name, price: l.product.price, qty: l.qty }));
-    // Stock check against combined quantities.
-    for (const l of orderItems) {
-      const p = db.products.find(p => p.id === l.id);
-      if (p.stock < l.qty) return bad(res, `Stock insuficiente para "${p.name}" (quedan ${p.stock})`);
-    }
-    const total = Math.round(orderItems.reduce((a, l) => a + l.price * l.qty, 0) * 100) / 100;
-    const order = {
-      id: U.newId('ord'), number: db.orders.length + 1,
-      items: orderItems, total, status: 'new',
-      customerName: String(body.name || '').trim().slice(0, 60) || 'Invitado',
-      createdAt: new Date().toISOString(),
-    };
-    for (const l of orderItems) {
-      const p = db.products.find(p => p.id === l.id);
-      p.stock -= l.qty;
-    }
-    db.orders.push(order);
-    store.save();
-    res.json({
-      order: {
-        id: order.id,
-        number: order.number,
-        items: orderItems.map(({ id, name, qty }) => ({ id, name, qty })),
-        customerName: order.customerName,
-        status: order.status,
-      },
-    });
-  });
+    const payload = U.unsign(token, db.meta.secret);
+    if (!payload || !Number.isFinite(payload.exp) || payload.exp < Date.now()) return null;
+    return payload;
+  }
 
-  // ---------- Admin ----------
-  function auth(req, res, next) {
-    const raw = (req.get('cookie') || '').split(/;\s*/).find(c => c.startsWith(`${COOKIE}=`));
-    const tok = raw && U.unsign(decodeURIComponent(raw.slice(COOKIE.length + 1)), db.meta.secret);
-    if (!tok) return res.status(401).json({ error: 'Inicia sesión' });
+  function setSessionCookie(res, cookieName, payload) {
+    const token = U.sign({ ...payload, exp: Date.now() + SESSION_AGE * 1000 }, db.meta.secret);
+    const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+    res.setHeader('Set-Cookie', `${cookieName}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_AGE}${secure}`);
+  }
+
+  function clearSessionCookie(res, cookieName) {
+    const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+    res.setHeader('Set-Cookie', `${cookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure}`);
+  }
+
+  function adminAuth(req, res, next) {
+    const session = readSession(req, ADMIN_COOKIE);
+    if (!session || session.role !== 'admin') return bad(res, 'Inicia sesión como administrador.', 401);
     req.admin = true;
     next();
   }
-  function setCookie(res, token) {
-    const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-    res.setHeader('Set-Cookie', `${COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400000}${secure}`);
+
+  function consultantAuth(req, res, next) {
+    const session = readSession(req, CONSULTANT_COOKIE);
+    const consultant = session && session.role === 'consultant'
+      ? db.consultants.find(user => user.id === session.consultantId)
+      : null;
+    if (!consultant || consultant.status !== 'approved') {
+      clearSessionCookie(res, CONSULTANT_COOKIE);
+      return bad(res, 'Inicia sesión con una cuenta de consultor aprobada.', 401);
+    }
+    req.consultant = consultant;
+    next();
   }
 
-  // Keep the convenience password for local demos, but require an explicit secret in production.
-  function adminPasswordOk(pw) {
-    const expected = process.env.ADMIN_PASSWORD || (process.env.NODE_ENV === 'production' ? '' : 'admin');
-    return String(pw || '') === expected;
+  async function hashPassword(password) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derivedKey = await scrypt(password, salt, 64);
+    return `${salt}:${derivedKey.toString('hex')}`;
   }
 
-  app.post('/api/admin/login', (req, res) => {
-    if (process.env.NODE_ENV === 'production' && !process.env.ADMIN_PASSWORD) {
-      return bad(res, 'Configura ADMIN_PASSWORD antes de habilitar el acceso de gestión', 503);
-    }
-    if (!adminPasswordOk(req.body.password)) return res.status(401).json({ error: 'Contraseña incorrecta' });
-    // Sign a token with the db secret so it can't be forged.
-    setCookie(res, U.sign({ a: 'admin' }, db.meta.secret));
-    res.json({ ok: true });
-  });
-  app.post('/api/admin/logout', (req, res) => {
-    res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; Max-Age=0`);
-    res.json({ ok: true });
-  });
+  async function verifyPassword(password, storedHash) {
+    const [salt, encodedKey] = String(storedHash || '').split(':');
+    const expected = Buffer.from(encodedKey || '', 'hex');
+    if (!salt || expected.length !== 64) return false;
+    const actual = await scrypt(password, salt, expected.length);
+    return crypto.timingSafeEqual(Buffer.from(actual), expected);
+  }
 
-  // Products
-  app.get('/api/admin/products', auth, (req, res) => res.json({ products: db.products }));
-  app.put('/api/admin/products', auth, (req, res) => {
-    const b = req.body || {};
-    if (!b.name || !String(b.name).trim()) return bad(res, 'Escribe el nombre del producto');
-    const price = Number(b.price);
-    if (!Number.isFinite(price) || price < 0) return bad(res, 'El precio debe ser un número >= 0');
-    if (!Number.isInteger(b.stock) || b.stock < 0) return bad(res, 'El stock debe ser un entero >= 0');
-    let p;
-    if (b.id) {
-      p = db.products.find(p => p.id === b.id);
-      if (!p) return bad(res, 'Producto no encontrado');
-      p.name = String(b.name).trim();
-      p.description = String(b.description || '').trim();
-      p.price = Math.round(price * 100) / 100;
-      p.stock = b.stock;
-    } else {
-      p = { id: U.newId('prd'), name: String(b.name).trim(), description: String(b.description || '').trim(), price: Math.round(price * 100) / 100, stock: b.stock };
-      db.products.push(p);
+  function activeProduct(id) {
+    return db.products.find(product => product.id === id && product.active !== false);
+  }
+
+  function createQuote(order, res) {
+    if (order.legacy || !order.consultantId) return bad(res, 'Este pedido pertenece al historial anterior y no se puede cotizar.', 409);
+    if (order.status !== 'new') return bad(res, 'Solo se pueden cotizar pedidos nuevos.', 409);
+
+    const missingPrices = [];
+    for (const item of order.items) {
+      const product = activeProduct(item.id);
+      if (!product || !Number.isFinite(product.price) || product.price <= 0) missingPrices.push(item.name);
     }
+    if (missingPrices.length) {
+      return bad(res, `Configura un precio mayor que cero para: ${missingPrices.join(', ')}.`, 409);
+    }
+
+    order.items = order.items.map(item => {
+      const product = activeProduct(item.id);
+      const price = roundMoney(product.price);
+      return { ...item, price, lineTotal: roundMoney(price * item.qty) };
+    });
+    order.total = roundMoney(order.items.reduce((sum, item) => sum + item.lineTotal, 0));
+    order.quoteNumber = `COT-${new Date().getFullYear()}-${String(order.number).padStart(5, '0')}`;
+    order.quoteCreatedAt = new Date().toISOString();
+    order.status = 'quoted';
     store.save();
-    res.json({ product: p });
+    res.json({ order: publicOrder(order) });
+  }
+
+  function sendQuotePdf(order, res) {
+    if (!order.quoteNumber || !Number.isFinite(order.total)) return bad(res, 'Todavía no hay una cotización para este pedido.', 404);
+    const document = new PDFDocument({ size: 'A4', margin: 48 });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${order.quoteNumber}.pdf"`);
+    document.on('error', error => res.destroy(error));
+    document.pipe(res);
+
+    document.fillColor('#241a3f').font('Helvetica-Bold').fontSize(22).text('Belzona');
+    document.fillColor('#746b82').font('Helvetica').fontSize(10).text('COTIZACIÓN COMERCIAL · NO ES FACTURA', 48, 80);
+    document.moveDown(1.2);
+    document.fillColor('#17131f').font('Helvetica-Bold').fontSize(16).text(order.quoteNumber);
+    document.font('Helvetica').fontSize(10).text(`Fecha: ${new Date(order.quoteCreatedAt).toLocaleDateString('es-US')}`);
+    document.text(`Consultor: ${order.consultantName}`);
+    document.text(`Empresa: ${order.companyName}`);
+
+    let y = 172;
+    const drawTableHeader = () => {
+      document.fillColor('#4b3b69').font('Helvetica-Bold').fontSize(9);
+      document.text('SKU', 48, y, { width: 82 });
+      document.text('Producto', 134, y, { width: 194 });
+      document.text('Cant.', 332, y, { width: 36, align: 'right' });
+      document.text('Unitario', 372, y, { width: 74, align: 'right' });
+      document.text('Importe', 450, y, { width: 96, align: 'right' });
+      y += 20;
+      document.moveTo(48, y).lineTo(547, y).strokeColor('#d9d4e2').stroke();
+      y += 10;
+    };
+    drawTableHeader();
+    for (const item of order.items) {
+      if (y > 735) {
+        document.addPage();
+        y = 55;
+        drawTableHeader();
+      }
+      document.fillColor('#211d29').font('Helvetica').fontSize(9);
+      document.text(item.sku, 48, y, { width: 82 });
+      document.text(item.name, 134, y, { width: 194 });
+      document.text(String(item.qty), 332, y, { width: 36, align: 'right' });
+      document.text(`USD ${item.price.toFixed(2)}`, 372, y, { width: 74, align: 'right' });
+      document.text(`USD ${item.lineTotal.toFixed(2)}`, 450, y, { width: 96, align: 'right' });
+      y += 23;
+    }
+    if (y > 735) {
+      document.addPage();
+      y = 60;
+    }
+    document.moveTo(340, y).lineTo(547, y).strokeColor('#d9d4e2').stroke();
+    y += 16;
+    document.fillColor('#17131f').font('Helvetica-Bold').fontSize(12);
+    document.text('Total', 372, y, { width: 74, align: 'right' });
+    document.text(`USD ${order.total.toFixed(2)}`, 450, y, { width: 96, align: 'right' });
+    document.moveDown(3);
+    document.fillColor('#746b82').font('Helvetica').fontSize(9)
+      .text('Documento comercial para control y cotización. La factura la emite la empresa fuera de esta plataforma.', 48, Math.min(y + 42, 770), { width: 499 });
+    document.end();
+  }
+
+  app.get('/health', (req, res) => res.status(200).send('ok'));
+  app.get('/', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'guest.html')));
+  app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'admin.html')));
+
+  app.post('/api/consultants/register', rateLimit(5, 60 * 60 * 1000), async (req, res, next) => {
+    try {
+      const body = req.body || {};
+      const name = String(body.name || '').trim();
+      const company = String(body.company || '').trim();
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      if (name.length < 2 || name.length > 80) return bad(res, 'Escribe tu nombre (2 a 80 caracteres).');
+      if (company.length < 2 || company.length > 120) return bad(res, 'Escribe el nombre de tu empresa.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return bad(res, 'Escribe un correo válido.');
+      if (password.length < 10 || password.length > 128) return bad(res, 'La contraseña debe tener entre 10 y 128 caracteres.');
+      if (db.consultants.some(user => user.email === email)) return bad(res, 'Ya existe una cuenta con ese correo.', 409);
+
+      const consultant = {
+        id: U.newId('con'),
+        name,
+        company,
+        email,
+        passwordHash: await hashPassword(password),
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      };
+      db.consultants.push(consultant);
+      store.save();
+      res.status(201).json({ message: 'Registro recibido. El administrador debe aprobar tu cuenta antes de que puedas ingresar.' });
+    } catch (error) {
+      next(error);
+    }
   });
 
-  // Orders management
-  app.get('/api/admin/orders', auth, (req, res) => res.json({ orders: db.orders }));
-  app.patch('/api/admin/orders/:id', auth, (req, res) => {
-    const o = db.orders.find(o => o.id === req.params.id);
-    if (!o) return bad(res, 'Pedido no encontrado', 404);
-    const status = String((req.body || {}).status || '');
-    const transitions = {
-      new: ['processing', 'cancelled'],
-      processing: ['paid', 'cancelled'],
-      paid: ['cancelled'],
-      cancelled: [],
-    };
-    if (!transitions[o.status] || !transitions[o.status].includes(status)) {
-      return bad(res, `No se puede cambiar de ${o.status} a ${status || 'ese estado'}`);
+  app.post('/api/consultants/login', rateLimit(10, 15 * 60 * 1000), async (req, res, next) => {
+    try {
+      const email = String((req.body || {}).email || '').trim().toLowerCase();
+      const password = String((req.body || {}).password || '');
+      const consultant = db.consultants.find(user => user.email === email);
+      if (!consultant || !(await verifyPassword(password, consultant.passwordHash))) {
+        return bad(res, 'Correo o contraseña incorrectos.', 401);
+      }
+      if (consultant.status !== 'approved') {
+        const message = consultant.status === 'pending'
+          ? 'Tu cuenta está pendiente de aprobación.'
+          : 'Tu cuenta no está habilitada. Contacta al administrador.';
+        return bad(res, message, 403);
+      }
+      setSessionCookie(res, CONSULTANT_COOKIE, { role: 'consultant', consultantId: consultant.id });
+      res.json({ consultant: safeConsultant(consultant) });
+    } catch (error) {
+      next(error);
     }
-    if (status === 'cancelled') {
-      for (const it of o.items) {
-        const p = db.products.find(p => p.id === it.id);
-        if (p) p.stock += it.qty;
+  });
+
+  app.post('/api/consultants/logout', (req, res) => {
+    clearSessionCookie(res, CONSULTANT_COOKIE);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/consultants/session', consultantAuth, (req, res) => {
+    res.json({ consultant: safeConsultant(req.consultant) });
+  });
+
+  app.get('/api/consultants/products', consultantAuth, (req, res) => {
+    const products = db.products
+      .filter(product => product.active !== false && product.stock > 0)
+      .sort((a, b) => a.line - b.line || a.sku.localeCompare(b.sku))
+      .map(({ id, sku, code, name, description, line, lineName, image }) => ({
+        id, sku, code, name, description, line, lineName, image, available: true,
+      }));
+    res.json({ products });
+  });
+
+  app.get('/api/consultants/orders', consultantAuth, (req, res) => {
+    const orders = db.orders
+      .filter(order => order.consultantId === req.consultant.id)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(publicOrder);
+    res.json({ orders });
+  });
+
+  app.post('/api/consultants/orders', consultantAuth, (req, res) => {
+    const items = Array.isArray((req.body || {}).items) ? req.body.items : [];
+    if (!items.length || items.length > 36) return bad(res, 'Agrega entre 1 y 36 productos al pedido.');
+    const quantities = new Map();
+    for (const item of items) {
+      if (!item || typeof item.id !== 'string') return bad(res, 'Cada producto debe tener un identificador válido.');
+      const product = activeProduct(item.id);
+      if (!product) return bad(res, 'Uno de los productos ya no está disponible.');
+      const quantity = Number(item.qty);
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 999) return bad(res, 'La cantidad debe ser un entero entre 1 y 999.');
+      quantities.set(product.id, (quantities.get(product.id) || 0) + quantity);
+    }
+    const orderItems = [...quantities.entries()].map(([id, qty]) => {
+      const product = activeProduct(id);
+      return { id, sku: product.sku, code: product.code, name: product.name, qty };
+    });
+    for (const item of orderItems) {
+      const product = activeProduct(item.id);
+      if (!product || product.stock < item.qty) {
+        return bad(res, `No hay existencias suficientes de ${item.name}. Actualiza el pedido e inténtalo de nuevo.`, 409);
       }
     }
-    o.status = status;
+
+    const number = Math.max(0, ...db.orders.map(order => Number(order.number) || 0)) + 1;
+    const order = {
+      id: U.newId('ord'),
+      number,
+      consultantId: req.consultant.id,
+      consultantName: req.consultant.name,
+      companyName: req.consultant.company,
+      items: orderItems,
+      status: 'new',
+      createdAt: new Date().toISOString(),
+    };
+    for (const item of orderItems) activeProduct(item.id).stock -= item.qty;
+    db.orders.push(order);
     store.save();
-    res.json({ order: o });
+    res.status(201).json({ order: publicOrder(order) });
   });
 
-  // Static files
-  app.use('/static', require('express').static(path.join(__dirname, '..', 'public')));
+  app.post('/api/consultants/orders/:id/payment', consultantAuth, (req, res) => {
+    const order = db.orders.find(item => item.id === req.params.id && item.consultantId === req.consultant.id);
+    if (!order) return bad(res, 'Pedido no encontrado.', 404);
+    if (order.status !== 'quoted') return bad(res, 'Solo puedes registrar el pago de una cotización vigente.', 409);
+    const paymentReference = String((req.body || {}).reference || '').trim().slice(0, 100);
+    order.paymentReference = paymentReference;
+    order.paymentReportedAt = new Date().toISOString();
+    order.status = 'payment_reported';
+    store.save();
+    res.json({ order: publicOrder(order) });
+  });
 
-  // Error handler
-  app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  app.get('/api/consultants/orders/:id/quote.pdf', consultantAuth, (req, res) => {
+    const order = db.orders.find(item => item.id === req.params.id && item.consultantId === req.consultant.id);
+    if (!order) return bad(res, 'Pedido no encontrado.', 404);
+    if (!['quoted', 'payment_reported', 'invoiced'].includes(order.status)) {
+      return bad(res, 'La cotización todavía no está disponible.', 404);
+    }
+    sendQuotePdf(order, res);
+  });
+
+  app.post('/api/admin/login', rateLimit(10, 15 * 60 * 1000), (req, res) => {
+    if (process.env.NODE_ENV === 'production' && !process.env.ADMIN_PASSWORD) {
+      return bad(res, 'Configura ADMIN_PASSWORD antes de habilitar el acceso de gestión.', 503);
+    }
+    if (String((req.body || {}).password || '') !== (process.env.ADMIN_PASSWORD || (process.env.NODE_ENV === 'production' ? '' : 'admin'))) {
+      return bad(res, 'Contraseña incorrecta.', 401);
+    }
+    setSessionCookie(res, ADMIN_COOKIE, { role: 'admin' });
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/logout', (req, res) => {
+    clearSessionCookie(res, ADMIN_COOKIE);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/admin/session', adminAuth, (req, res) => res.json({ role: 'admin' }));
+
+  app.get('/api/admin/consultants', adminAuth, (req, res) => {
+    res.json({ consultants: db.consultants.map(safeConsultant).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
+  });
+
+  app.patch('/api/admin/consultants/:id', adminAuth, (req, res) => {
+    const consultant = db.consultants.find(user => user.id === req.params.id);
+    if (!consultant) return bad(res, 'Consultor no encontrado.', 404);
+    const status = String((req.body || {}).status || '');
+    if (!['approved', 'rejected'].includes(status)) return bad(res, 'Estado de aprobación no válido.');
+    consultant.status = status;
+    consultant.updatedAt = new Date().toISOString();
+    store.save();
+    res.json({ consultant: safeConsultant(consultant) });
+  });
+
+  app.get('/api/admin/products', adminAuth, (req, res) => {
+    const products = db.products.filter(product => product.active !== false).sort((a, b) => a.line - b.line || a.sku.localeCompare(b.sku));
+    res.json({ products });
+  });
+
+  app.patch('/api/admin/products/:id', adminAuth, (req, res) => {
+    const product = activeProduct(req.params.id);
+    if (!product) return bad(res, 'Producto no encontrado.', 404);
+    const value = (req.body || {}).price;
+    if (value === null || value === '') {
+      product.price = null;
+    } else {
+      const price = Number(value);
+      if (!Number.isFinite(price) || price <= 0) return bad(res, 'El precio debe ser mayor que cero o quedar sin configurar.');
+      product.price = roundMoney(price);
+    }
+    store.save();
+    res.json({ product });
+  });
+
+  app.post('/api/admin/receipts', adminAuth, (req, res) => {
+    const items = Array.isArray((req.body || {}).items) ? req.body.items : [];
+    if (!items.length || items.length > 36) return bad(res, 'La recepción debe incluir entre 1 y 36 productos.');
+    const quantities = new Map();
+    for (const item of items) {
+      if (!item || typeof item.id !== 'string') return bad(res, 'Cada producto debe tener un identificador válido.');
+      const product = activeProduct(item.id);
+      const quantity = Number(item.qty);
+      if (!product) return bad(res, 'Uno de los productos no está en el catálogo activo.');
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100000) return bad(res, 'Cada cantidad debe ser un entero entre 1 y 100000.');
+      quantities.set(product.id, (quantities.get(product.id) || 0) + quantity);
+    }
+    const receiptItems = [...quantities.entries()].map(([id, qty]) => {
+      const product = activeProduct(id);
+      if (!Number.isSafeInteger(product.stock + qty)) return null;
+      return { id, sku: product.sku, name: product.name, qty };
+    });
+    if (receiptItems.some(item => !item)) return bad(res, 'La cantidad supera el límite permitido.');
+
+    for (const item of receiptItems) activeProduct(item.id).stock += item.qty;
+    const receipt = {
+      id: U.newId('rec'),
+      reference: String((req.body || {}).reference || '').trim().slice(0, 100),
+      items: receiptItems,
+      receivedAt: new Date().toISOString(),
+    };
+    db.receipts.push(receipt);
+    store.save();
+    res.status(201).json({ receipt });
+  });
+
+  app.get('/api/admin/receipts', adminAuth, (req, res) => {
+    res.json({ receipts: db.receipts.slice().sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)).slice(0, 100) });
+  });
+
+  app.get('/api/admin/orders', adminAuth, (req, res) => {
+    res.json({ orders: db.orders.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
+  });
+
+  app.get('/api/admin/orders/:id/quote.pdf', adminAuth, (req, res) => {
+    const order = db.orders.find(item => item.id === req.params.id);
+    if (!order) return bad(res, 'Pedido no encontrado.', 404);
+    sendQuotePdf(order, res);
+  });
+
+  app.patch('/api/admin/orders/:id', adminAuth, (req, res) => {
+    const order = db.orders.find(item => item.id === req.params.id);
+    if (!order) return bad(res, 'Pedido no encontrado.', 404);
+    const action = String((req.body || {}).action || '');
+    if (action === 'issue_quote') return createQuote(order, res);
+    if (action === 'cancel') {
+      if (!['new', 'quoted', 'payment_reported'].includes(order.status) || order.legacy) {
+        return bad(res, 'Este pedido ya no se puede cancelar desde la plataforma.', 409);
+      }
+      for (const item of order.items) {
+        const product = db.products.find(candidate => candidate.id === item.id);
+        if (product) product.stock += item.qty;
+      }
+      order.status = 'cancelled';
+      order.cancelledAt = new Date().toISOString();
+      store.save();
+      return res.json({ order });
+    }
+    if (action === 'confirm_payment') {
+      if (order.status !== 'payment_reported') return bad(res, 'El consultor debe registrar el pago antes de confirmarlo.', 409);
+      const invoiceReference = String((req.body || {}).invoiceReference || '').trim().slice(0, 100);
+      if (!invoiceReference) return bad(res, 'Escribe el número o referencia de la factura emitida externamente.');
+      order.status = 'invoiced';
+      order.paymentConfirmedAt = new Date().toISOString();
+      order.invoiceReference = invoiceReference;
+      order.invoiceRecordedAt = new Date().toISOString();
+      store.save();
+      return res.json({ order });
+    }
+    return bad(res, 'Acción de pedido no válida.');
+  });
+
+  app.use('/static', express.static(path.join(__dirname, '..', 'public')));
+  app.use((err, req, res, next) => {
     console.error(err);
-    res.status(500).json({ error: 'Algo salió mal' });
+    if (res.headersSent) return next(err);
+    res.status(500).json({ error: 'Algo salió mal.' });
   });
   return app;
 }
@@ -176,7 +523,7 @@ function createApp() {
 if (require.main === module) {
   const app = createApp();
   const port = Number(process.env.PORT) || 3000;
-  app.listen(port, () => console.log(`Inventory Bot running on http://localhost:${port}`));
+  app.listen(port, () => console.log(`Belzona Inventory running on http://localhost:${port}`));
 }
 
 module.exports = { createApp };

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#35251b"/><stop offset="1" stop-color="#10121f"/></linearGradient>
+    <linearGradient id="bag" x2="0" y2="1"><stop stop-color="#f4d39a"/><stop offset="1" stop-color="#b98144"/></linearGradient>
+  </defs>
+  <rect width="480" height="320" rx="24" fill="url(#bg)"/>
+  <circle cx="374" cy="67" r="120" fill="#d29251" opacity=".16"/>
+  <path d="m164 112 22-18h108l22 18-13 132H177z" fill="url(#bag)"/>
+  <path d="M186 96v-16h108v16M191 148h98" fill="none" stroke="#fff0d4" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M212 175h56M212 194h56" stroke="#775435" stroke-width="6" stroke-linecap="round"/>
+  <path d="m326 122 39 11-43 92-26-8z" fill="#e6e2d9"/>
+  <path d="m298 214 26 8-20 23-19-7z" fill="#b8c2c7"/>
+  <text x="32" y="278" fill="#fff1d9" font-family="system-ui,sans-serif" font-size="15" font-weight="700" letter-spacing="2">LÍNEA 4000</text>
+  <text x="32" y="298" fill="#d4b99b" font-family="system-ui,sans-serif" font-size="12">MATERIALES CEMENTICIOS</text>
+</svg>

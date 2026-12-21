@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#102c32"/><stop offset="1" stop-color="#10121f"/></linearGradient>
+    <linearGradient id="rubber" x2="0" y2="1"><stop stop-color="#89e0cf"/><stop offset="1" stop-color="#318d83"/></linearGradient>
+  </defs>
+  <rect width="480" height="320" rx="24" fill="url(#bg)"/>
+  <circle cx="375" cy="70" r="115" fill="#39b9a2" opacity=".16"/>
+  <path d="M108 184c38-76 82-76 120 0s82 76 120 0 82-76 120 0" fill="none" stroke="#b3f3e8" stroke-width="23" stroke-linecap="round"/>
+  <path d="M108 184c38-76 82-76 120 0s82 76 120 0 82-76 120 0" fill="none" stroke="#438d85" stroke-width="5" stroke-dasharray="8 12"/>
+  <rect x="163" y="101" width="156" height="42" rx="21" fill="url(#rubber)"/>
+  <path d="M184 122h114" stroke="#d6fff5" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+  <text x="32" y="278" fill="#dcfff8" font-family="system-ui,sans-serif" font-size="15" font-weight="700" letter-spacing="2">LÍNEA 2000</text>
+  <text x="32" y="298" fill="#a8c9c4" font-family="system-ui,sans-serif" font-size="12">ELASTÓMEROS</text>
+</svg>

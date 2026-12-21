@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#263326"/><stop offset="1" stop-color="#10121f"/></linearGradient>
+    <linearGradient id="plate" x2="0" y2="1"><stop stop-color="#c5db9a"/><stop offset="1" stop-color="#74944c"/></linearGradient>
+  </defs>
+  <rect width="480" height="320" rx="24" fill="url(#bg)"/>
+  <circle cx="380" cy="66" r="118" fill="#a5c96c" opacity=".17"/>
+  <path d="m140 142 30-28h142l30 28v91H140z" fill="url(#plate)"/>
+  <path d="M157 155h168M157 176h168" stroke="#e0efbf" stroke-width="5" opacity=".75"/>
+  <path d="m240 84 54 22v42c0 38-23 61-54 79-31-18-54-41-54-79v-42z" fill="#243b31" stroke="#d6e8aa" stroke-width="6"/>
+  <path d="m215 147 17 18 35-39" fill="none" stroke="#b8e3a0" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="32" y="278" fill="#ecf8d7" font-family="system-ui,sans-serif" font-size="15" font-weight="700" letter-spacing="2">LÍNEA 6000</text>
+  <text x="32" y="298" fill="#b8c9a1" font-family="system-ui,sans-serif" font-size="12">EPOXI RICO EN ZINC</text>
+</svg>

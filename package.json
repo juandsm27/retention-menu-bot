@@ -1,7 +1,7 @@
 {
   "name": "inventory-bot",
   "version": "0.1.0",
-  "description": "Restaurant inventory demo: live available stock, buyer requests, and management workflow to take, mark paid, or cancel requests.",
+  "description": "Belzona B2B portal for consultant orders, inventory receipts, commercial quotes, and invoice tracking.",
   "main": "src/server.js",
   "type": "commonjs",
   "scripts": {
@@ -15,6 +15,7 @@
   "license": "UNLICENSED",
   "private": true,
   "dependencies": {
-    "express": "^4.22.3"
+    "express": "^4.22.3",
+    "pdfkit": "^0.17.2"
   }
 }

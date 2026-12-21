@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#30261a"/><stop offset="1" stop-color="#10121f"/></linearGradient>
+    <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#f4d38b"/><stop offset="1" stop-color="#bd8a42"/></linearGradient>
+  </defs>
+  <rect width="480" height="320" rx="24" fill="url(#bg)"/>
+  <circle cx="378" cy="65" r="118" fill="#e9b653" opacity=".17"/>
+  <path d="m113 204 126-75 128 75-128 67z" fill="url(#floor)"/>
+  <path d="m113 204 126-75 128 75-128 67z" fill="none" stroke="#ffe8b7" stroke-width="5"/>
+  <path d="M169 202h162M193 215h113" stroke="#8e6936" stroke-width="5" stroke-linecap="round"/>
+  <rect x="192" y="92" width="110" height="24" rx="12" fill="#f6f0df" transform="rotate(-12 192 92)"/>
+  <circle cx="248" cy="93" r="8" fill="#5c8e86"/>
+  <text x="32" y="278" fill="#fff1ce" font-family="system-ui,sans-serif" font-size="15" font-weight="700" letter-spacing="2">LÍNEA 7000</text>
+  <text x="32" y="298" fill="#d4bb91" font-family="system-ui,sans-serif" font-size="12">NIVELACIONES</text>
+</svg>

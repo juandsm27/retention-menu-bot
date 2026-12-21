@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#21163a"/><stop offset="1" stop-color="#10121f"/></linearGradient>
+    <linearGradient id="pail" x2="0" y2="1"><stop stop-color="#e6d9ff"/><stop offset="1" stop-color="#9b7ce0"/></linearGradient>
+  </defs>
+  <rect width="480" height="320" rx="24" fill="url(#bg)"/>
+  <circle cx="370" cy="72" r="118" fill="#8b5cf6" opacity=".16"/>
+  <path d="M154 116h172l-14 120a18 18 0 0 1-18 16h-108a18 18 0 0 1-18-16z" fill="url(#pail)"/>
+  <path d="M174 116a66 66 0 0 1 132 0" fill="none" stroke="#d7c6ff" stroke-width="9"/>
+  <path d="M184 164h112M192 188h96" stroke="#66518f" stroke-width="7" stroke-linecap="round"/>
+  <path d="m337 111 39 15-54 101-26-10z" fill="#ffc56f"/>
+  <path d="m296 220 26 10-18 29-20-9z" fill="#f3e7d0"/>
+  <text x="32" y="278" fill="#e9ddff" font-family="system-ui,sans-serif" font-size="15" font-weight="700" letter-spacing="2">LÍNEA 1000</text>
+  <text x="32" y="298" fill="#b9aacd" font-family="system-ui,sans-serif" font-size="12">MASILLAS Y REVESTIMIENTOS EPOXI</text>
+</svg>

@@ -10,7 +10,12 @@ const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, '..', 'data', 'd
 const EMPTY = () => ({
   products: [],
   orders: [],
-  meta: { secret: crypto.randomBytes(32).toString('hex') },
+  consultants: [],
+  receipts: [],
+  meta: {
+    secret: crypto.randomBytes(32).toString('hex'),
+    catalogVersion: 0,
+  },
 });
 
 let db;
@@ -27,6 +32,9 @@ function load() {
     }
     if (!db.meta || typeof db.meta.secret !== 'string' || !db.meta.secret) {
       db.meta = base.meta;
+      changed = true;
+    } else if (db.meta.catalogVersion === undefined) {
+      db.meta.catalogVersion = 0;
       changed = true;
     }
     for (const order of db.orders) {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Gestión de solicitudes - Inventario</title>
+  <title>Administración · Belzona</title>
   <style>
     :root {
       --brand: #8b5cf6;
@@ -16,439 +16,581 @@
       --text: #f3f0fa;
       --muted: #a39cb8;
       --danger: #fb7185;
-      --ok: #22c55e;
+      --ok: #86efac;
       --radius: 16px;
       --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       color-scheme: dark;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
-    button, input, textarea { font: inherit; color: inherit; }
-    header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(8px); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--line); }
-    h1 { margin: 0; font-size: 24px; }
-    h2 { font-size: 19px; margin: 0 0 8px; }
-    .container { max-width: 1120px; margin: 24px auto; padding: 0 24px; width: 100%; }
-    .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; box-shadow: 0 10px 30px #15171c08; }
-    .table-wrap { overflow-x: auto; }
-    button { background: var(--brand); color: var(--on-brand); border: 1px solid var(--brand); padding: 10px 16px; border-radius: 999px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
-    button:hover { opacity: 0.88; }
-    button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 28%, transparent); outline-offset: 2px; }
-    button.secondary-button { background: var(--panel-2); border-color: var(--line); color: var(--text); }
-    button.success-button { background: var(--ok); border-color: var(--ok); }
-    button.warning-button { background: #3a2516; border-color: #6a4523; color: #fed7aa; }
-    button.danger-button { background: transparent; border-color: var(--line); color: var(--danger); }
-    input, textarea { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); margin: 6px 0 12px; }
-    input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
-    input:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); outline: none; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
-    th { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .badge.new { background: #422006; color: #fde68a; }
-    .badge.processing { background: #302044; color: #d8b4fe; }
-    .badge.paid { background: #12351f; color: #86efac; }
-    .badge.cancelled { background: #3f1b1b; color: #fecaca; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+    button, input, select { font: inherit; color: inherit; }
+    button, .button-link { min-height: 42px; padding: 9px 14px; border: 1px solid var(--brand); border-radius: 999px; background: var(--brand); color: var(--on-brand); font-weight: 650; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+    button:hover, .button-link:hover { opacity: .88; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button.secondary { background: var(--panel-2); border-color: var(--line); color: var(--text); }
+    button.success { background: #166534; border-color: #166534; }
+    button.danger { background: transparent; border-color: var(--line); color: var(--danger); }
+    input, select { width: 100%; min-height: 44px; margin: 5px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--bg); }
+    input::placeholder { color: var(--muted); opacity: 1; }
+    label { display: block; color: var(--muted); font-size: 12px; font-weight: 650; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 35%, transparent); outline-offset: 2px; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 4px; font-size: 22px; }
+    h2 { margin-bottom: 7px; font-size: 19px; }
+    h3 { margin-bottom: 5px; font-size: 15px; }
+    a { color: var(--accent); }
     .muted { color: var(--muted); }
-    .small { font-size: 13px; }
-    .login-box { max-width: 420px; margin: 10vh auto; }
-    .refresh-status { min-height: 1.3em; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
-    .refresh-status.error { color: var(--danger); }
-    .product-form { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: 16px; }
-    .product-form label { display: block; color: var(--muted); font-size: 13px; }
-    .product-form input { margin-bottom: 0; }
-    .product-description { color: var(--muted); }
-    .date-filter {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      width: fit-content;
-      max-width: 100%;
-      margin: 16px 0;
-      padding: 10px 12px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: color-mix(in srgb, var(--panel-2) 55%, var(--panel));
+    .small { font-size: 12px; }
+    .login-card, .panel, .consultant-card, .order-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 14px 40px #0003; }
+    .login-card { width: min(100% - 32px, 430px); margin: 10vh auto; padding: 28px; }
+    .login-card button { width: 100%; margin-top: 14px; }
+    .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 24px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; }
+    .topbar h1 { margin: 0; }
+    .container { width: min(1400px, 100%); margin: 0 auto; padding: 20px 24px; }
+    .panel { margin-bottom: 16px; padding: 20px; }
+    .panel-intro { margin-bottom: 15px; color: var(--muted); font-size: 13px; }
+    .status-line { min-height: 1.4em; margin: 8px 0 14px; color: var(--muted); font-size: 13px; }
+    .status-line.error { color: var(--danger); }
+    .notice { margin: 10px 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: 10px; color: var(--accent); }
+    .consultants-list, .orders-list, .receipts-list { display: grid; gap: 10px; }
+    .consultant-card, .order-card { padding: 14px; background: var(--panel-2); }
+    .consultant-head, .order-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .consultant-actions, .order-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+    .badge { display: inline-flex; padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--accent); font-size: 11px; font-weight: 750; }
+    .badge.pending, .badge.new { color: #fde68a; }
+    .badge.approved, .badge.invoiced { color: var(--ok); }
+    .badge.rejected, .badge.cancelled { color: var(--danger); }
+    .receipt-form { display: grid; grid-template-columns: minmax(240px, 2fr) minmax(120px, .7fr) minmax(170px, 1fr) auto; gap: 10px; align-items: end; margin: 15px 0 18px; }
+    .receipt-form button { min-width: 180px; }
+    .receipt-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; font-size: 13px; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+    .product-cell { min-width: 230px; }
+    .product-info { display: flex; align-items: center; gap: 10px; }
+    .product-info img { width: 60px; height: 44px; border-radius: 7px; object-fit: cover; background: var(--panel-2); }
+    .product-info small { display: block; color: var(--muted); }
+    .price-form { display: flex; align-items: center; gap: 6px; min-width: 180px; }
+    .price-form input { width: 110px; min-height: 38px; margin: 0; }
+    .price-form button { min-height: 38px; padding: 7px 10px; font-size: 12px; }
+    .date-filter { display: flex; align-items: center; gap: 9px; margin: 12px 0; }
+    .date-filter select, .date-filter input { width: auto; min-width: 150px; }
+    .order-items { margin: 7px 0; color: var(--muted); font-size: 13px; }
+    .order-total { color: var(--accent); font-weight: 750; }
+    .invoice-form { display: flex; flex: 1 1 300px; gap: 8px; }
+    .invoice-form input { min-width: 140px; min-height: 40px; margin: 0; }
+    .invoice-form button { flex: 0 0 auto; }
+    @media (max-width: 820px) {
+      .receipt-form { grid-template-columns: 1fr 1fr; }
+      .receipt-form > div:first-child, .receipt-form button { grid-column: 1 / -1; }
     }
-    .date-filter label { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
-    .date-filter select, .date-filter input {
-      width: auto;
-      min-width: 150px;
-      min-height: 42px;
-      margin: 0;
-      padding: 9px 12px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background-color: var(--bg);
-      color: var(--text);
-      font: inherit;
-      accent-color: var(--brand);
-    }
-    .date-filter select {
-      appearance: none;
-      padding-right: 34px;
-      background-image:
-        linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-        linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-      background-position:
-        calc(100% - 17px) 18px,
-        calc(100% - 12px) 18px;
-      background-size: 5px 5px;
-      background-repeat: no-repeat;
-      cursor: pointer;
-    }
-    .date-filter select:hover, .date-filter input:hover { border-color: var(--brand); }
-    .date-filter select:focus-visible, .date-filter input:focus-visible {
-      border-color: var(--brand);
-      outline: 3px solid color-mix(in srgb, var(--brand) 28%, transparent);
-      outline-offset: 2px;
-    }
-    .date-filter [hidden] { display: none !important; }
-    .stock-actions, .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    a { color: var(--brand); text-decoration: none; font-weight: 600; }
-    a:hover { text-decoration: underline; }
-    @media (max-width: 760px) {
-      header { padding: 12px 16px; align-items: flex-start; }
-      h1 { font-size: 20px; }
-      .container { padding: 0 16px; margin: 16px auto; }
-      .card { padding: 16px; }
-      .product-form { grid-template-columns: 1fr 1fr; }
-      .product-form button { grid-column: 1 / -1; }
-    }
-    @media (max-width: 560px) {
-      header { flex-wrap: wrap; }
-      header h1 { font-size: 18px; }
-      .header-actions { width: 100%; justify-content: space-between; }
-      .header-actions button, .header-actions a { min-height: 44px; display: inline-flex; align-items: center; }
-      .product-form { grid-template-columns: 1fr; }
-      .product-form button { grid-column: auto; min-height: 44px; width: 100%; }
-      .date-filter { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; width: 100%; }
-      .date-filter select, .date-filter input { width: 100%; min-width: 0; min-height: 44px; }
+    @media (max-width: 600px) {
+      .topbar { align-items: flex-start; padding: 12px 14px; }
+      .topbar h1 { font-size: 18px; }
+      .topbar-actions { flex-direction: column-reverse; align-items: flex-end; gap: 5px; }
+      .topbar-actions button, .topbar-actions a { min-height: 38px; padding: 7px 10px; }
+      .container { padding: 12px; }
+      .panel { padding: 15px; }
+      .receipt-form { grid-template-columns: 1fr; }
+      .receipt-form > div:first-child, .receipt-form button { grid-column: auto; }
+      .receipt-form button { width: 100%; }
+      .date-filter { display: grid; grid-template-columns: 1fr 1fr; }
+      .date-filter select, .date-filter input { width: 100%; min-width: 0; }
       .table-wrap { overflow: visible; }
       .table-wrap table, .table-wrap tbody, .table-wrap tr, .table-wrap td { display: block; width: 100%; }
       .table-wrap thead { display: none; }
       .table-wrap tbody { display: grid; gap: 10px; }
-      .table-wrap tr { border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; background: var(--panel); }
-      .table-wrap td { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-      .table-wrap td::before { content: attr(data-label); color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+      .table-wrap tr { padding: 7px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+      .table-wrap td { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 9px; padding: 9px 0; }
+      .table-wrap td::before { content: attr(data-label); color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; }
       .table-wrap td[colspan] { display: block; }
       .table-wrap td[colspan]::before { content: none; }
-      .table-wrap td:last-child { border-bottom: 0; }
-      .table-wrap td.stock-actions, .table-wrap td.order-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-      .table-wrap td.stock-actions::before, .table-wrap td.order-actions::before { flex-basis: 100%; }
-      .table-wrap td.stock-actions button, .table-wrap td.order-actions button { flex: 1 1 130px; min-height: 44px; }
+      .product-cell { min-width: 0; }
+      .product-info img { width: 48px; height: 42px; }
+      .price-form { min-width: 0; }
+      .invoice-form { flex-direction: column; }
     }
   </style>
 </head>
 <body>
-  <div id="loginView" class="container login-box card">
-    <h2>Acceso de gestión</h2>
-    <p class="muted small">Ingresa la contraseña de gestión configurada.</p>
+  <main id="loginView" class="login-card">
+    <h1>Administración Belzona</h1>
+    <p class="muted small">Ingresa con la contraseña de la única cuenta administrativa configurada.</p>
     <form id="loginForm">
-      <input type="password" id="passwordIn" placeholder="Contraseña" required>
-      <button type="submit" style="width: 100%;">Entrar</button>
+      <label for="passwordIn">Contraseña de administración</label>
+      <input id="passwordIn" type="password" autocomplete="current-password" required>
+      <button type="submit">Ingresar</button>
     </form>
-  </div>
+    <p id="loginMessage" class="notice" role="alert" hidden></p>
+  </main>
 
-  <div id="adminView" style="display: none;">
-    <header>
-      <h1>Gestión de inventario y solicitudes</h1>
-      <div class="header-actions">
-        <a href="/" target="_blank">Ver inventario ↗</a>
-        <button class="danger-button" onclick="logout()">Salir</button>
+  <div id="adminView" hidden>
+    <header class="topbar">
+      <h1>Administración Belzona</h1>
+      <div class="topbar-actions">
+        <a href="/" target="_blank" rel="noopener">Ver portal de consultores ↗</a>
+        <button id="logoutButton" class="danger" type="button">Cerrar sesión</button>
       </div>
     </header>
+    <main class="container">
+      <p id="refreshStatus" class="status-line" aria-live="polite">Conectando con el panel…</p>
 
-    <div class="container">
-      <div class="card">
-        <h2>Solicitudes de compradores</h2>
-        <p class="muted small">Toma una solicitud para gestionarla y márcala como pagada cuando recibas el pago. Cancelarla libera el stock reservado.</p>
+      <section class="panel">
+        <h2>Solicitudes de registro</h2>
+        <p class="panel-intro">Aprueba a los consultores antes de que puedan consultar disponibilidad o hacer pedidos.</p>
+        <div id="consultantsList" class="consultants-list"><p class="muted">Cargando consultores…</p></div>
+      </section>
+
+      <section class="panel">
+        <h2>Recepción de mercancía</h2>
+        <p class="panel-intro">Cada recepción aumenta el stock y queda registrada con fecha y referencia.</p>
+        <form id="receiptForm" class="receipt-form">
+          <div>
+            <label for="receiptProduct">Producto</label>
+            <select id="receiptProduct" required></select>
+          </div>
+          <div>
+            <label for="receiptQuantity">Cantidad recibida</label>
+            <input id="receiptQuantity" type="number" min="1" max="100000" step="1" required>
+          </div>
+          <div>
+            <label for="receiptReference">Referencia (opcional)</label>
+            <input id="receiptReference" type="text" maxlength="100" placeholder="Guía o documento">
+          </div>
+          <button type="submit">Registrar recepción</button>
+        </form>
+        <h3>Recepciones recientes</h3>
+        <div id="receiptsList" class="receipts-list"><p class="muted">Cargando recepciones…</p></div>
+      </section>
+
+      <section class="panel">
+        <h2>Catálogo y precios</h2>
+        <p class="panel-intro">Configura los precios de venta en USD. El catálogo del consultor no los muestra; cada cotización sí.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Producto</th><th>Stock</th><th>Precio USD</th></tr>
+            </thead>
+            <tbody id="productsTable"><tr><td colspan="3" class="muted">Cargando catálogo…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Pedidos, cotizaciones y facturas</h2>
+        <p class="panel-intro">Acepta un pedido para preparar un PDF comercial. Tras verificar el pago externo, registra la referencia de la factura que emitió la empresa.</p>
         <div class="date-filter">
-          <label for="orderDateUnit">Filtrar por fecha:</label>
+          <label for="orderDateUnit">Filtrar:</label>
           <select id="orderDateUnit">
             <option value="all">Todo el historial</option>
             <option value="day">Día</option>
             <option value="month">Mes</option>
             <option value="year">Año</option>
           </select>
-          <label id="orderDateValueLabel" for="orderDateValue" hidden>Fecha</label>
-          <input type="date" id="orderDateValue" aria-label="Fecha del pedido" hidden disabled>
+          <input id="orderDateValue" type="date" aria-label="Fecha del pedido" hidden disabled>
         </div>
-        <p id="refreshStatus" class="refresh-status" aria-live="off">Conectando con el panel…</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Fecha</th>
-                <th>Comprador</th>
-                <th>Productos solicitados</th>
-                <th>Total estimado</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="ordersTable"><tr><td colspan="7" class="muted">Cargando pedidos...</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Productos y stock</h2>
-        <form id="productForm" class="product-form">
-          <div>
-            <label for="pName">Nombre y descripción</label>
-            <input type="text" id="pName" placeholder="Nombre del producto" required>
-          </div>
-          <div>
-            <label for="pPrice">Precio ($)</label>
-            <input type="number" id="pPrice" step="0.01" min="0" placeholder="0.00" required>
-          </div>
-          <div>
-            <label for="pStock">Stock inicial</label>
-            <input type="number" id="pStock" min="0" placeholder="10" required>
-          </div>
-          <button type="submit">Agregar</button>
-        </form>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Producto</th>
-                <th>Precio</th>
-                <th>Disponible</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="productsTable"><tr><td colspan="4" class="muted">Cargando productos...</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+        <div id="ordersList" class="orders-list"><p class="muted">Cargando pedidos…</p></div>
+      </section>
+    </main>
   </div>
 
   <script>
-    let dataRefreshInProgress = false;
-    let refreshInterval;
-    let lastProductsSnapshot = null;
-    let lastOrdersSnapshot = null;
-    let currentOrders = [];
+    let products = [];
+    let orders = [];
+    let refreshTimer = null;
+    let refreshInProgress = false;
+    let productSnapshot = '';
+    let orderSnapshot = '';
+    let consultantSnapshot = '';
+    let receiptSnapshot = '';
+    const loginView = document.getElementById('loginView');
+    const adminView = document.getElementById('adminView');
+    const refreshStatus = document.getElementById('refreshStatus');
+    const productsTable = document.getElementById('productsTable');
+    const ordersList = document.getElementById('ordersList');
     const orderDateUnit = document.getElementById('orderDateUnit');
     const orderDateValue = document.getElementById('orderDateValue');
-    const orderDateValueLabel = document.getElementById('orderDateValueLabel');
 
-    async function checkAuth() {
-      const res = await fetch('/api/admin/products', { cache: 'no-store' });
-      if (res.ok) {
-        document.getElementById('loginView').style.display = 'none';
-        document.getElementById('adminView').style.display = 'block';
-        startAutoRefresh();
+    function escapeHtml(value) {
+      return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function formatUsd(amount) {
+      return new Intl.NumberFormat('es-US', { style: 'currency', currency: 'USD' }).format(amount);
+    }
+
+    async function responseData(response) {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'No se pudo completar la operación.');
+      return data;
+    }
+
+    async function checkSession() {
+      const response = await fetch('/api/admin/session', { cache: 'no-store' });
+      if (response.ok) enterAdmin();
+    }
+
+    function enterAdmin() {
+      loginView.hidden = true;
+      adminView.hidden = false;
+      if (!refreshTimer) {
+        refreshData();
+        refreshTimer = setInterval(refreshData, 5000);
       }
     }
 
-    document.getElementById('loginForm').onsubmit = async (e) => {
-      e.preventDefault();
-      const password = document.getElementById('passwordIn').value;
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password })
-      });
-      if (res.ok) {
-        document.getElementById('loginView').style.display = 'none';
-        document.getElementById('adminView').style.display = 'block';
-        startAutoRefresh();
-      } else {
-        const error = await res.json();
-        alert(error.error || 'No se pudo iniciar sesión');
-      }
-    };
-
     async function logout() {
       await fetch('/api/admin/logout', { method: 'POST' });
+      if (refreshTimer) clearInterval(refreshTimer);
       location.reload();
     }
 
     async function refreshData() {
-      if (dataRefreshInProgress) return;
-      dataRefreshInProgress = true;
-      const status = document.getElementById('refreshStatus');
+      if (refreshInProgress || adminView.hidden) return;
+      refreshInProgress = true;
       try {
-        const [pRes, oRes] = await Promise.all([
+        const [productResponse, orderResponse, consultantResponse, receiptResponse] = await Promise.all([
           fetch('/api/admin/products', { cache: 'no-store' }),
-          fetch('/api/admin/orders', { cache: 'no-store' })
+          fetch('/api/admin/orders', { cache: 'no-store' }),
+          fetch('/api/admin/consultants', { cache: 'no-store' }),
+          fetch('/api/admin/receipts', { cache: 'no-store' }),
         ]);
-        if (!pRes.ok || !oRes.ok) throw new Error('No se pudieron cargar productos y solicitudes.');
-        const [pData, oData] = await Promise.all([pRes.json(), oRes.json()]);
-        const products = pData.products || [];
-        const orders = oData.orders || [];
-        const productsSnapshot = JSON.stringify(products);
-        const ordersSnapshot = JSON.stringify(orders);
-        if (productsSnapshot !== lastProductsSnapshot) {
-          renderProducts(products);
-          lastProductsSnapshot = productsSnapshot;
+        if ([productResponse, orderResponse, consultantResponse, receiptResponse].some(response => response.status === 401)) {
+          if (refreshTimer) clearInterval(refreshTimer);
+          refreshTimer = null;
+          adminView.hidden = true;
+          loginView.hidden = false;
+          return;
         }
-        if (ordersSnapshot !== lastOrdersSnapshot) {
-          currentOrders = orders;
-          renderOrders(orders);
-          lastOrdersSnapshot = ordersSnapshot;
+        const [productData, orderData, consultantData, receiptData] = await Promise.all([
+          responseData(productResponse), responseData(orderResponse),
+          responseData(consultantResponse), responseData(receiptResponse),
+        ]);
+        products = productData.products || [];
+        orders = orderData.orders || [];
+        const nextProductSnapshot = JSON.stringify(products);
+        const nextOrderSnapshot = JSON.stringify(orders);
+        const nextConsultantSnapshot = JSON.stringify(consultantData.consultants || []);
+        const nextReceiptSnapshot = JSON.stringify(receiptData.receipts || []);
+        if (nextProductSnapshot !== productSnapshot) {
+          renderProducts();
+          renderReceiptProducts();
+          productSnapshot = nextProductSnapshot;
         }
-        status.textContent = `En vivo · revisado ${new Date().toLocaleTimeString()}`;
-        status.title = '';
-        status.classList.remove('error');
+        if (nextOrderSnapshot !== orderSnapshot) {
+          renderOrders();
+          orderSnapshot = nextOrderSnapshot;
+        }
+        if (nextConsultantSnapshot !== consultantSnapshot) {
+          renderConsultants(consultantData.consultants || []);
+          consultantSnapshot = nextConsultantSnapshot;
+        }
+        if (nextReceiptSnapshot !== receiptSnapshot) {
+          renderReceipts(receiptData.receipts || []);
+          receiptSnapshot = nextReceiptSnapshot;
+        }
+        refreshStatus.textContent = `En vivo · actualizado ${new Date().toLocaleTimeString('es-US')}`;
+        refreshStatus.classList.remove('error');
       } catch (error) {
-        console.error('No se pudo actualizar el panel de gestión:', error);
-        status.textContent = 'No se pudo actualizar; reintentando…';
-        status.title = error.message;
-        status.classList.add('error');
+        refreshStatus.textContent = error.message || 'No se pudo actualizar el panel.';
+        refreshStatus.classList.add('error');
       } finally {
-        dataRefreshInProgress = false;
+        refreshInProgress = false;
       }
     }
 
-    function startAutoRefresh() {
-      if (refreshInterval) return;
-      refreshData();
-      refreshInterval = setInterval(refreshData, 5000);
-    }
-
-    function renderProducts(products) {
-      const tbody = document.getElementById('productsTable');
-      if (!products.length) {
-        tbody.innerHTML = '<tr><td colspan="4" class="muted">No hay productos.</td></tr>';
+    function renderConsultants(consultants) {
+      const container = document.getElementById('consultantsList');
+      if (!consultants.length) {
+        container.innerHTML = '<p class="muted">Todavía no hay solicitudes de registro.</p>';
         return;
       }
-      tbody.innerHTML = products.map(p => `
+      container.innerHTML = consultants.map(consultant => {
+        const actions = consultant.status === 'pending'
+          ? `<button type="button" data-consultant-status="approved" data-consultant-id="${escapeHtml(consultant.id)}">Aprobar</button>
+             <button class="danger" type="button" data-consultant-status="rejected" data-consultant-id="${escapeHtml(consultant.id)}">Rechazar</button>`
+          : consultant.status === 'approved'
+            ? `<button class="secondary" type="button" data-consultant-status="rejected" data-consultant-id="${escapeHtml(consultant.id)}">Desactivar cuenta</button>`
+            : `<button class="secondary" type="button" data-consultant-status="approved" data-consultant-id="${escapeHtml(consultant.id)}">Aprobar cuenta</button>`;
+        return `
+          <article class="consultant-card">
+            <div class="consultant-head">
+              <div><strong>${escapeHtml(consultant.name)}</strong><br><span class="muted small">${escapeHtml(consultant.company)} · ${escapeHtml(consultant.email)}</span></div>
+              <span class="badge ${escapeHtml(consultant.status)}">${consultant.status === 'pending' ? 'Pendiente' : consultant.status === 'approved' ? 'Aprobado' : 'Desactivado'}</span>
+            </div>
+            <div class="consultant-actions">${actions}</div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderReceiptProducts() {
+      const select = document.getElementById('receiptProduct');
+      const selected = select.value;
+      select.innerHTML = products.map(product =>
+        `<option value="${escapeHtml(product.id)}">${escapeHtml(product.sku)} · ${escapeHtml(product.name)}</option>`
+      ).join('');
+      if (products.some(product => product.id === selected)) select.value = selected;
+    }
+
+    function renderProducts() {
+      if (!products.length) {
+        productsTable.innerHTML = '<tr><td colspan="3" class="muted">No hay productos activos.</td></tr>';
+        return;
+      }
+      productsTable.innerHTML = products.map(product => `
         <tr>
-          <td data-label="Producto"><strong>${escapeHtml(p.name)}</strong><br><small class="product-description">${escapeHtml(p.description || '')}</small></td>
-          <td data-label="Precio">$${p.price.toFixed(2)}</td>
-          <td data-label="Disponible"><strong>${p.stock}</strong></td>
-          <td data-label="Acciones" class="stock-actions">
-            <button class="secondary-button" onclick="quickStock('${p.id}', ${p.stock + 5})">+5 Stock</button>
-            <button class="warning-button" onclick="quickStock('${p.id}', Math.max(0, ${p.stock - 5}))">-5 Stock</button>
+          <td class="product-cell" data-label="Producto">
+            <div class="product-info">
+              <img src="${escapeHtml(product.image)}" alt="" loading="lazy">
+              <div><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.sku)} · Línea ${product.line} · ${escapeHtml(product.lineName)}</small></div>
+            </div>
+          </td>
+          <td data-label="Stock"><strong>${product.stock}</strong></td>
+          <td data-label="Precio USD">
+            <form class="price-form" data-price-product="${escapeHtml(product.id)}">
+              <label class="sr-only" for="price-${escapeHtml(product.id)}">Precio USD de ${escapeHtml(product.sku)}</label>
+              <input id="price-${escapeHtml(product.id)}" name="price" type="number" min="0.01" step="0.01" value="${product.price === null ? '' : product.price}" placeholder="Sin configurar">
+              <button class="secondary" type="submit">Guardar</button>
+            </form>
           </td>
         </tr>
       `).join('');
     }
 
-    async function quickStock(id, newStock) {
-      const pList = await (await fetch('/api/admin/products')).json();
-      const p = (pList.products || []).find(x => x.id === id);
-      if (!p) return;
-      await fetch('/api/admin/products', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: p.id, name: p.name, description: p.description, price: p.price, stock: newStock })
-      });
-      refreshData();
+    function renderReceipts(receipts) {
+      const container = document.getElementById('receiptsList');
+      if (!receipts.length) {
+        container.innerHTML = '<p class="muted small">Aún no hay recepciones registradas.</p>';
+        return;
+      }
+      container.innerHTML = receipts.slice(0, 12).map(receipt => `
+        <div class="receipt-row">
+          <span><strong>${new Date(receipt.receivedAt).toLocaleString('es-US')}</strong> · ${receipt.items.map(item => `${item.qty} × ${escapeHtml(item.name)}`).join(', ')}</span>
+          <span class="muted">${escapeHtml(receipt.reference || 'Sin referencia')}</span>
+        </div>
+      `).join('');
     }
 
-    document.getElementById('productForm').onsubmit = async (e) => {
-      e.preventDefault();
-      const name = document.getElementById('pName').value;
-      const price = parseFloat(document.getElementById('pPrice').value);
-      const stock = parseInt(document.getElementById('pStock').value, 10);
-      const res = await fetch('/api/admin/products', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, price, stock })
-      });
-      if (res.ok) {
-        document.getElementById('pName').value = '';
-        document.getElementById('pPrice').value = '';
-        document.getElementById('pStock').value = '';
-        refreshData();
-      } else {
-        const err = await res.json();
-        alert(err.error || 'Error al guardar');
-      }
+    function orderDateMatches(order) {
+      const unit = orderDateUnit.value;
+      const value = orderDateValue.value;
+      if (unit === 'all' || !value) return true;
+      if (!order.createdAt) return false;
+      const date = new Date(order.createdAt);
+      if (!Number.isFinite(date.getTime())) return false;
+      const year = String(date.getFullYear());
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      if (unit === 'day') return `${year}-${month}-${day}` === value;
+      if (unit === 'month') return `${year}-${month}` === value;
+      return year === value;
+    }
+
+    const orderStatusLabels = {
+      new: 'Nuevo · pendiente de cotizar',
+      quoted: 'Cotización enviada',
+      payment_reported: 'Pago reportado · por verificar',
+      invoiced: 'Pago confirmado · factura externa registrada',
+      cancelled: 'Cancelado',
     };
 
-    function renderOrders(orders) {
-      const tbody = document.getElementById('ordersTable');
-      if (!orders.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="muted">No hay pedidos todavía.</td></tr>';
-        return;
-      }
-      const dateUnit = orderDateUnit.value;
-      const dateValue = orderDateValue.value;
-      const visibleOrders = orders.filter(order => {
-        if (dateUnit === 'all' || !dateValue) return true;
-        if (!order.createdAt) return false;
-        const date = new Date(order.createdAt);
-        if (!Number.isFinite(date.getTime())) return false;
-        const year = String(date.getFullYear());
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        if (dateUnit === 'day') return `${year}-${month}-${day}` === dateValue;
-        if (dateUnit === 'month') return `${year}-${month}` === dateValue;
-        return year === dateValue;
-      });
+    function renderOrders() {
+      const visibleOrders = orders.filter(orderDateMatches);
       if (!visibleOrders.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="muted">No hay solicitudes para esta fecha.</td></tr>';
+        ordersList.innerHTML = '<p class="muted">No hay pedidos para este período.</p>';
         return;
       }
-      const statusLabels = { new: 'Nueva', processing: 'En gestión', paid: 'Pagada', cancelled: 'Cancelada' };
-      tbody.innerHTML = visibleOrders.slice().reverse().map(o => `
-        <tr>
-          <td data-label="Solicitud"><strong>#${o.number}</strong></td>
-          <td data-label="Fecha">${o.createdAt && Number.isFinite(new Date(o.createdAt).getTime()) ? new Date(o.createdAt).toLocaleString() : '—'}</td>
-          <td data-label="Comprador">${escapeHtml(o.customerName)}</td>
-          <td data-label="Productos">${o.items.map(i => `${i.qty}x ${escapeHtml(i.name)}`).join(', ')}</td>
-          <td data-label="Total">$${o.total.toFixed(2)}</td>
-          <td data-label="Estado"><span class="badge ${o.status}">${statusLabels[o.status] || escapeHtml(o.status)}</span></td>
-          <td data-label="Acciones" class="order-actions">
-            ${o.status === 'new' ? `<button onclick="updateOrderStatus('${o.id}', 'processing')">Tomar solicitud</button>` : ''}
-            ${o.status === 'processing' ? `<button class="success-button" onclick="updateOrderStatus('${o.id}', 'paid')">Marcar pagada</button>` : ''}
-            ${o.status !== 'cancelled' ? `<button class="danger-button" onclick="updateOrderStatus('${o.id}', 'cancelled')">Cancelar y liberar stock</button>` : ''}
-          </td>
-        </tr>
-      `).join('');
+      ordersList.innerHTML = visibleOrders.map(order => {
+        const legacy = order.legacy || !order.consultantId;
+        const items = (order.items || []).map(item => `${item.qty} × ${escapeHtml(item.name)}`).join(' · ');
+        let actions = '';
+        if (!legacy && order.status === 'new') {
+          actions += `<button type="button" data-order-action="issue_quote" data-order-id="${escapeHtml(order.id)}">Aceptar y generar cotización PDF</button>`;
+        }
+        if (!legacy && ['quoted', 'payment_reported'].includes(order.status)) {
+          actions += `<a class="button-link" href="/api/admin/orders/${encodeURIComponent(order.id)}/quote.pdf">Descargar cotización</a>`;
+        }
+        if (!legacy && ['new', 'quoted', 'payment_reported'].includes(order.status)) {
+          actions += `<button class="danger" type="button" data-order-action="cancel" data-order-id="${escapeHtml(order.id)}">Cancelar y liberar stock</button>`;
+        }
+        if (!legacy && order.status === 'payment_reported') {
+          actions += `
+            <form class="invoice-form" data-confirm-order="${escapeHtml(order.id)}">
+              <label class="sr-only" for="invoice-${escapeHtml(order.id)}">Número de factura externa</label>
+              <input id="invoice-${escapeHtml(order.id)}" name="invoiceReference" required maxlength="100" placeholder="N.º de factura emitida">
+              <button class="success" type="submit">Confirmar pago y registrar factura</button>
+            </form>
+          `;
+        }
+        if (order.status === 'invoiced') actions += `<span class="muted small">Factura externa: ${escapeHtml(order.invoiceReference || 'registrada')}</span>`;
+        const customer = legacy
+          ? `${escapeHtml(order.customerName || 'Pedido anterior')}`
+          : `${escapeHtml(order.consultantName)} · ${escapeHtml(order.companyName)}`;
+        const total = Number.isFinite(order.total) ? `<p class="order-total">Total de cotización: ${formatUsd(order.total)}</p>` : '';
+        return `
+          <article class="order-card">
+            <div class="order-head">
+              <div><strong>Pedido #${order.number} · ${customer}</strong><br><span class="muted small">${order.createdAt ? new Date(order.createdAt).toLocaleString('es-US') : 'Fecha no disponible'}</span></div>
+              <span class="badge ${legacy ? '' : escapeHtml(order.status)}">${legacy ? 'Historial anterior' : escapeHtml(orderStatusLabels[order.status] || 'En revisión')}</span>
+            </div>
+            <p class="order-items">${items || 'Sin detalle de productos'}</p>
+            ${total}
+            ${order.paymentReference ? `<p class="muted small">Referencia de pago: ${escapeHtml(order.paymentReference)}</p>` : ''}
+            ${actions ? `<div class="order-actions">${actions}</div>` : ''}
+          </article>
+        `;
+      }).join('');
     }
+
+    async function setConsultantStatus(id, status) {
+      await responseData(await fetch(`/api/admin/consultants/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      }));
+      await refreshData();
+    }
+
+    async function updateOrder(id, action, extra = {}) {
+      await responseData(await fetch(`/api/admin/orders/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...extra }),
+      }));
+      await refreshData();
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const message = document.getElementById('loginMessage');
+      message.hidden = true;
+      try {
+        await responseData(await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: document.getElementById('passwordIn').value }),
+        }));
+        document.getElementById('passwordIn').value = '';
+        enterAdmin();
+      } catch (error) {
+        message.textContent = error.message;
+        message.hidden = false;
+      }
+    });
+
+    document.getElementById('logoutButton').addEventListener('click', logout);
+    document.getElementById('receiptForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      try {
+        await responseData(await fetch('/api/admin/receipts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            reference: document.getElementById('receiptReference').value,
+            items: [{ id: document.getElementById('receiptProduct').value, qty: Number(document.getElementById('receiptQuantity').value) }],
+          }),
+        }));
+        document.getElementById('receiptQuantity').value = '';
+        document.getElementById('receiptReference').value = '';
+        await refreshData();
+      } catch (error) {
+        refreshStatus.textContent = error.message;
+        refreshStatus.classList.add('error');
+      }
+    });
+
+    document.getElementById('consultantsList').addEventListener('click', async event => {
+      const button = event.target.closest('[data-consultant-status]');
+      if (!button) return;
+      button.disabled = true;
+      try {
+        await setConsultantStatus(button.dataset.consultantId, button.dataset.consultantStatus);
+      } catch (error) {
+        refreshStatus.textContent = error.message;
+        refreshStatus.classList.add('error');
+        button.disabled = false;
+      }
+    });
+
+    productsTable.addEventListener('submit', async event => {
+      const form = event.target.closest('[data-price-product]');
+      if (!form) return;
+      event.preventDefault();
+      const value = form.elements.price.value;
+      const button = form.querySelector('button');
+      button.disabled = true;
+      try {
+        await responseData(await fetch(`/api/admin/products/${encodeURIComponent(form.dataset.priceProduct)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ price: value === '' ? null : Number(value) }),
+        }));
+        await refreshData();
+      } catch (error) {
+        refreshStatus.textContent = error.message;
+        refreshStatus.classList.add('error');
+        button.disabled = false;
+      }
+    });
+
+    ordersList.addEventListener('click', async event => {
+      const button = event.target.closest('[data-order-action]');
+      if (!button) return;
+      if (button.dataset.orderAction === 'cancel' && !confirm('¿Cancelar el pedido y liberar las existencias reservadas?')) return;
+      button.disabled = true;
+      try {
+        await updateOrder(button.dataset.orderId, button.dataset.orderAction);
+      } catch (error) {
+        refreshStatus.textContent = error.message;
+        refreshStatus.classList.add('error');
+        button.disabled = false;
+      }
+    });
+
+    ordersList.addEventListener('submit', async event => {
+      const form = event.target.closest('[data-confirm-order]');
+      if (!form) return;
+      event.preventDefault();
+      const button = form.querySelector('button');
+      button.disabled = true;
+      try {
+        await updateOrder(form.dataset.confirmOrder, 'confirm_payment', {
+          invoiceReference: form.elements.invoiceReference.value,
+        });
+      } catch (error) {
+        refreshStatus.textContent = error.message;
+        refreshStatus.classList.add('error');
+        button.disabled = false;
+      }
+    });
 
     orderDateUnit.addEventListener('change', () => {
       const unit = orderDateUnit.value;
-      const date = new Date();
       orderDateValue.hidden = unit === 'all';
       orderDateValue.disabled = unit === 'all';
-      orderDateValueLabel.hidden = unit === 'all';
-      orderDateValueLabel.textContent = unit === 'month' ? 'Mes:' : unit === 'year' ? 'Año:' : 'Día:';
       orderDateValue.type = unit === 'year' ? 'number' : unit === 'month' ? 'month' : 'date';
-      orderDateValue.min = unit === 'year' ? '1900' : '';
-      orderDateValue.max = unit === 'year' ? String(date.getFullYear()) : '';
       orderDateValue.value = unit === 'all' ? '' : unit === 'year'
-        ? String(date.getFullYear())
+        ? String(new Date().getFullYear())
         : unit === 'month'
-          ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-          : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-      renderOrders(currentOrders);
+          ? new Date().toISOString().slice(0, 7)
+          : new Date().toISOString().slice(0, 10);
+      renderOrders();
     });
-    orderDateValue.addEventListener('input', () => renderOrders(currentOrders));
-
-    async function updateOrderStatus(id, status) {
-      const res = await fetch(`/api/admin/orders/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status })
-      });
-      if (res.ok) {
-        refreshData();
-      } else {
-        const err = await res.json();
-        alert(err.error || 'Error al actualizar');
-      }
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
+    orderDateValue.addEventListener('input', renderOrders);
 
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && document.getElementById('adminView').style.display !== 'none') refreshData();
+      if (!document.hidden && !adminView.hidden) refreshData();
     });
 
-    checkAuth();
+    checkSession().catch(error => {
+      const message = document.getElementById('loginMessage');
+      message.textContent = error.message;
+      message.hidden = false;
+    });
   </script>
 </body>
 </html>
