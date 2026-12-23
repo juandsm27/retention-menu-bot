@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Inventario Belzona",
-  "short_name": "Belzona",
+  "name": "Molecular",
+  "short_name": "Molecular",
   "description": "Inventario y pedidos de Molecular de Occidente.",
   "start_url": "/",
   "scope": "/",
