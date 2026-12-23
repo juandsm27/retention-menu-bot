@@ -9,11 +9,35 @@ const U = require('./util');
 
 const ADMIN_COOKIE = 'rmb_admin';
 const CONSULTANT_COOKIE = 'rmb_consultant';
-const CATALOG_VERSION = 3;
+const CATALOG_VERSION = 4;
 const SESSION_AGE = 30 * 24 * 60 * 60;
 const TIER_IDS = ['level1', 'level2', 'level3'];
+const WAREHOUSES = [
+  { id: 'warehouse-1', name: 'Almacén 1' },
+  { id: 'warehouse-2', name: 'Almacén 2' },
+  { id: 'warehouse-3', name: 'Almacén 3' },
+  { id: 'warehouse-4', name: 'Almacén 4' },
+];
 const scrypt = promisify(crypto.scrypt);
 const hits = new Map();
+
+function productStockByWarehouse(product) {
+  return Object.fromEntries(WAREHOUSES.map(({ id }) => [
+    id,
+    Number.isSafeInteger(product.stockByWarehouse && product.stockByWarehouse[id])
+      ? product.stockByWarehouse[id]
+      : 0,
+  ]));
+}
+
+function syncProductStock(product) {
+  product.stockByWarehouse = productStockByWarehouse(product);
+  product.stock = Object.values(product.stockByWarehouse).reduce((total, quantity) => total + quantity, 0);
+}
+
+function warehouseById(id) {
+  return WAREHOUSES.find(warehouse => warehouse.id === id);
+}
 
 function defaultPricingTiers() {
   return [
@@ -89,6 +113,23 @@ function initializeCatalog(db) {
       product.price = Math.floor(Math.random() * 51) + 10;
     }
   }
+  if (previousCatalogVersion < 4) {
+    for (const product of db.products) {
+      const currentStock = Number.isSafeInteger(product.stock) && product.stock > 0 ? product.stock : 0;
+      product.stockByWarehouse = Object.fromEntries(WAREHOUSES.map(({ id }) => [id, 0]));
+      product.stockByWarehouse[WAREHOUSES[0].id] = currentStock;
+    }
+    for (const order of db.orders) {
+      if (!['new', 'accepted', 'quoted', 'payment_reported'].includes(order.status)) continue;
+      for (const item of order.items || []) {
+        const product = db.products.find(candidate => candidate.id === item.id);
+        if (product && product.active !== false && Number.isSafeInteger(item.qty) && item.qty > 0) {
+          product.stockByWarehouse[WAREHOUSES[0].id] += item.qty;
+        }
+      }
+    }
+    for (const product of db.products) syncProductStock(product);
+  }
   db.meta.catalogVersion = CATALOG_VERSION;
   store.saveNow();
 }
@@ -137,11 +178,6 @@ function publicOrder(order) {
     result.items = order.items.map(({ id, sku, name, qty, price, lineTotal }) => ({
       id, sku, name, qty, price, lineTotal,
     }));
-  }
-  if (order.paymentReportedAt) result.paymentReportedAt = order.paymentReportedAt;
-  if (order.invoiceReference) {
-    result.invoiceReference = order.invoiceReference;
-    result.invoiceRecordedAt = order.invoiceRecordedAt;
   }
   return result;
 }
@@ -326,6 +362,11 @@ function createApp() {
   }
 
   app.get('/health', (req, res) => res.status(200).send('ok'));
+  app.get('/manifest.webmanifest', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'manifest.webmanifest')));
+  app.get('/service-worker.js', (req, res) => {
+    res.setHeader('Service-Worker-Allowed', '/');
+    res.sendFile(path.join(__dirname, '..', 'public', 'service-worker.js'));
+  });
   app.get('/', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'guest.html')));
   app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'admin.html')));
 
@@ -394,10 +435,23 @@ function createApp() {
     const products = db.products
       .filter(product => product.active !== false && product.stock > 0)
       .sort((a, b) => a.line - b.line || a.sku.localeCompare(b.sku))
-      .map(({ id, sku, code, name, description, line, lineName, image }) => ({
-        id, sku, code, name, description, line, lineName, image, available: true,
+      .map(product => ({
+        id: product.id,
+        sku: product.sku,
+        code: product.code,
+        name: product.name,
+        description: product.description,
+        line: product.line,
+        lineName: product.lineName,
+        image: product.image,
+        available: true,
+        stockByWarehouse: productStockByWarehouse(product),
       }));
-    res.json({ products, series: LINE_CATALOG.map(({ number, name }) => ({ number, name })) });
+    res.json({
+      products,
+      series: LINE_CATALOG.map(({ number, name }) => ({ number, name })),
+      warehouses: WAREHOUSES,
+    });
   });
 
   app.get('/api/consultants/orders', consultantAuth, (req, res) => {
@@ -430,7 +484,6 @@ function createApp() {
         return bad(res, `No hay existencias suficientes de ${item.name}. Actualiza el pedido e inténtalo de nuevo.`, 409);
       }
     }
-
     const number = Math.max(0, ...db.orders.map(order => Number(order.number) || 0)) + 1;
     const assignedTier = db.meta.pricingTiers.find(tier => tier.id === req.consultant.tierId);
     if (!assignedTier) return bad(res, 'La cuenta no tiene un nivel de precio válido. Contacta al administrador.', 409);
@@ -447,22 +500,9 @@ function createApp() {
       status: 'new',
       createdAt: new Date().toISOString(),
     };
-    for (const item of orderItems) activeProduct(item.id).stock -= item.qty;
     db.orders.push(order);
     store.save();
     res.status(201).json({ order: publicOrder(order) });
-  });
-
-  app.post('/api/consultants/orders/:id/payment', consultantAuth, (req, res) => {
-    const order = db.orders.find(item => item.id === req.params.id && item.consultantId === req.consultant.id);
-    if (!order) return bad(res, 'Pedido no encontrado.', 404);
-    if (order.status !== 'quoted') return bad(res, 'Solo puedes registrar el pago de una cotización vigente.', 409);
-    const paymentReference = String((req.body || {}).reference || '').trim().slice(0, 100);
-    order.paymentReference = paymentReference;
-    order.paymentReportedAt = new Date().toISOString();
-    order.status = 'payment_reported';
-    store.save();
-    res.json({ order: publicOrder(order) });
   });
 
   app.get('/api/consultants/orders/:id/quote.pdf', consultantAuth, (req, res) => {
@@ -554,7 +594,7 @@ function createApp() {
       .filter(product => product.active !== false || (product.sku && product.line))
       .sort((a, b) => (Number(a.line) || 0) - (Number(b.line) || 0) ||
         String(a.sku || '').localeCompare(String(b.sku || '')));
-    res.json({ products });
+    res.json({ products, warehouses: WAREHOUSES });
   });
 
   app.post('/api/admin/products', adminAuth, (req, res) => {
@@ -589,6 +629,7 @@ function createApp() {
       image: line.image || `/static/images/lines/${line.number}.svg`,
       price,
       stock: 0,
+      stockByWarehouse: Object.fromEntries(WAREHOUSES.map(({ id }) => [id, 0])),
       active: true,
     };
     db.products.push(product);
@@ -628,7 +669,9 @@ function createApp() {
   function applyStockMovement(body, direction, res, legacyReceipt = false) {
     const items = Array.isArray(body.items) ? body.items : [];
     const reference = String(body.reference || '').trim().slice(0, 100);
+    const warehouse = warehouseById(body.warehouseId || WAREHOUSES[0].id);
     if (!items.length || items.length > 500) return bad(res, 'El movimiento debe incluir entre 1 y 500 productos.');
+    if (!warehouse) return bad(res, 'Selecciona uno de los cuatro almacenes.');
     if (!reference && !legacyReceipt) return bad(res, 'Escribe una referencia para registrar el movimiento.');
 
     const quantities = new Map();
@@ -645,9 +688,10 @@ function createApp() {
 
     const movementItems = [...quantities.entries()].map(([id, qty]) => {
       const product = activeProduct(id);
-      if (direction === 'in' && !Number.isSafeInteger(product.stock + qty)) return null;
-      if (direction === 'out' && product.stock < qty) return null;
-      return { id, sku: product.sku, name: product.name, qty };
+      const stock = productStockByWarehouse(product)[warehouse.id];
+      if (direction === 'in' && !Number.isSafeInteger(stock + qty)) return null;
+      if (direction === 'out' && stock < qty) return null;
+      return { id, sku: product.sku, name: product.name, qty, warehouseId: warehouse.id, warehouseName: warehouse.name };
     });
     if (movementItems.some(item => !item)) {
       return bad(res, direction === 'out'
@@ -657,7 +701,9 @@ function createApp() {
 
     for (const item of movementItems) {
       const product = activeProduct(item.id);
-      product.stock += direction === 'in' ? item.qty : -item.qty;
+      product.stockByWarehouse = productStockByWarehouse(product);
+      product.stockByWarehouse[warehouse.id] += direction === 'in' ? item.qty : -item.qty;
+      syncProductStock(product);
     }
     const timestamp = new Date().toISOString();
     if (legacyReceipt) {
@@ -684,13 +730,17 @@ function createApp() {
       id: receipt.id,
       direction: 'in',
       reference: receipt.reference,
-      items: receipt.items,
+      items: receipt.items.map(item => ({
+        ...item,
+        warehouseId: item.warehouseId || WAREHOUSES[0].id,
+        warehouseName: item.warehouseName || WAREHOUSES[0].name,
+      })),
       createdAt: receipt.receivedAt,
     }));
     const movements = [...oldReceipts, ...db.stockMovements]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, 100);
-    res.json({ movements });
+    res.json({ movements, warehouses: WAREHOUSES });
   });
 
   app.post('/api/admin/receipts', adminAuth, (req, res) => {
@@ -729,10 +779,6 @@ function createApp() {
       if (!['new', 'accepted', 'quoted', 'payment_reported'].includes(order.status) || order.legacy) {
         return bad(res, 'Este pedido ya no se puede cancelar desde la plataforma.', 409);
       }
-      for (const item of order.items) {
-        const product = db.products.find(candidate => candidate.id === item.id);
-        if (product) product.stock += item.qty;
-      }
       order.status = 'cancelled';
       order.cancelledAt = new Date().toISOString();
       store.save();
@@ -744,8 +790,52 @@ function createApp() {
       }
       const invoiceReference = String((req.body || {}).invoiceReference || '').trim().slice(0, 100);
       if (!invoiceReference) return bad(res, 'Escribe el número o referencia de la factura emitida externamente.');
+      const assignments = Array.isArray((req.body || {}).warehouseAssignments)
+        ? req.body.warehouseAssignments
+        : [];
+      const warehouseByProduct = new Map();
+      for (const assignment of assignments) {
+        if (!assignment || typeof assignment.productId !== 'string' || typeof assignment.warehouseId !== 'string' ||
+            !warehouseById(assignment.warehouseId) || warehouseByProduct.has(assignment.productId)) {
+          return bad(res, 'Selecciona un almacén válido para cada producto del pedido.');
+        }
+        warehouseByProduct.set(assignment.productId, assignment.warehouseId);
+      }
+      const orderProductIds = new Set(order.items.map(item => item.id));
+      if (warehouseByProduct.size !== orderProductIds.size ||
+          [...orderProductIds].some(productId => !warehouseByProduct.has(productId))) {
+        return bad(res, 'Selecciona un almacén para cada producto del pedido.');
+      }
+      const stockPlan = [];
+      const remainingByProduct = new Map();
+      for (const item of order.items) {
+        const product = activeProduct(item.id);
+        if (!product) return bad(res, `El producto ${item.name} ya no está activo.`, 409);
+        const remaining = remainingByProduct.get(product.id) || productStockByWarehouse(product);
+        const warehouse = warehouseById(warehouseByProduct.get(product.id));
+        if (remaining[warehouse.id] < item.qty) {
+          return bad(res, `El almacén seleccionado no tiene existencias suficientes de ${item.name}.`, 409);
+        }
+        remaining[warehouse.id] -= item.qty;
+        remainingByProduct.set(product.id, remaining);
+        stockPlan.push({
+          product,
+          item,
+          warehouse,
+          allocation: [{ warehouseId: warehouse.id, warehouseName: warehouse.name, qty: item.qty }],
+        });
+      }
+      for (const { product, warehouse, allocation } of stockPlan) {
+        product.stockByWarehouse = productStockByWarehouse(product);
+        product.stockByWarehouse[warehouse.id] -= allocation[0].qty;
+        syncProductStock(product);
+      }
+      for (const { item, allocation } of stockPlan) {
+        item.warehouseAllocation = allocation;
+      }
       order.status = 'invoiced';
       order.paymentConfirmedAt = new Date().toISOString();
+      order.paidAt = order.paymentConfirmedAt;
       order.invoiceReference = invoiceReference;
       order.invoiceRecordedAt = new Date().toISOString();
       store.save();

@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Belzona">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/images/app-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/images/app-icon-192.png">
   <script>
     (() => {
       if (localStorage.getItem('molecular-inventory-theme') === 'dark') {
@@ -109,6 +114,8 @@
     .product-body p { min-height: 1.4em; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
     .availability { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 12px; color: var(--ok); font-size: 12px; font-weight: 700; }
     .availability::before { width: 7px; height: 7px; border-radius: 50%; background: currentColor; content: ""; }
+    .warehouse-stock { display: flex; flex-wrap: wrap; gap: 4px 9px; margin: -6px 0 12px; color: var(--muted); font-size: 11px; }
+    .install-app { min-height: 38px; padding: 7px 12px; font-size: 12px; white-space: nowrap; }
     .product-body button { width: 100%; }
     .cart-panel { position: sticky; top: 92px; height: fit-content; }
     .cart-panel h2, .orders-panel h2 { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
@@ -130,9 +137,6 @@
     .order-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
     .order-actions button, .order-actions a { min-height: 40px; }
     .order-total { color: var(--accent); font-weight: 700; }
-    .payment-form { display: flex; flex: 1 1 260px; gap: 8px; }
-    .payment-form input { min-width: 0; min-height: 40px; margin: 0; }
-    .payment-form button { flex: 0 0 auto; }
     .toast { position: fixed; left: 50%; bottom: 20px; z-index: 40; max-width: calc(100% - 32px); padding: 11px 16px; transform: translateX(-50%); border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); box-shadow: 0 8px 28px #0006; }
     .assistant-widget { position: fixed; right: 20px; bottom: 20px; z-index: 20; }
     .assistant-launcher { box-shadow: 0 10px 30px color-mix(in srgb, var(--brand) 25%, transparent); }
@@ -175,7 +179,7 @@
       .products-grid { grid-template-columns: 1fr; }
       .cart-item { grid-template-columns: 1fr; }
       .qty-controls { justify-content: flex-end; }
-      .payment-form { flex-direction: column; }
+      .install-app { min-height: 36px; padding: 6px 10px; }
       .assistant-widget { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
       .assistant-panel { right: -2px; width: calc(100vw - 20px); height: min(72dvh, 560px); min-height: 320px; }
       .assistant-launcher { min-height: 46px; }
@@ -187,7 +191,10 @@
     <section class="auth-card">
       <div class="auth-heading">
         <h1>Portal de consultores</h1>
-        <button class="theme-toggle secondary" type="button" data-theme-toggle aria-label="Activar modo oscuro" aria-pressed="false">Modo oscuro</button>
+        <div>
+          <button class="install-app secondary" type="button" data-install-app>Instalar app</button>
+          <button class="theme-toggle secondary" type="button" data-theme-toggle aria-label="Activar modo oscuro" aria-pressed="false">Modo oscuro</button>
+        </div>
       </div>
       <p class="muted">Consulta disponibilidad, arma tus pedidos y revisa tus cotizaciones.</p>
       <div class="auth-tabs" role="tablist" aria-label="Acceso al portal">
@@ -228,6 +235,7 @@
       </div>
       <div class="button-group">
         <div class="identity"><strong id="consultantName"></strong><span id="consultantCompany"></span></div>
+        <button class="install-app secondary" type="button" data-install-app>Instalar app</button>
         <button class="theme-toggle secondary" type="button" data-theme-toggle aria-label="Activar modo oscuro" aria-pressed="false">Modo oscuro</button>
         <button id="logoutButton" class="secondary" type="button">Cerrar sesión</button>
       </div>
@@ -256,7 +264,7 @@
         <h2>Mi pedido</h2>
         <div id="cartItems"><p class="cart-empty">Aún no agregas productos.</p></div>
         <button id="submitOrder" class="cart-submit" type="button" disabled>Enviar pedido</button>
-        <p class="cart-note">El stock se reserva al enviar el pedido. El administrador revisará y preparará la cotización.</p>
+        <p class="cart-note">Tu pedido no descuenta stock. La existencia se actualiza cuando administración lo marca como pagado.</p>
       </aside>
 
       <section class="panel orders-panel">
@@ -289,12 +297,15 @@
     let consultant = null;
     let products = [];
     let productSeries = [];
+    let productWarehouses = [];
     let orders = [];
     let cart = {};
     let refreshTimer = null;
     let portalRefreshInProgress = false;
     let productsSnapshot = '';
     let ordersSnapshot = '';
+    let installPrompt = null;
+    let toastTimer = null;
     const authView = document.getElementById('authView');
     const portal = document.getElementById('portal');
     const authMessage = document.getElementById('authMessage');
@@ -389,8 +400,9 @@
         const [productData, orderData] = await Promise.all([responseData(productResponse), responseData(orderResponse)]);
         const nextProducts = productData.products || [];
         const nextSeries = productData.series || [];
+        const nextWarehouses = productData.warehouses || [];
         const nextOrders = orderData.orders || [];
-        const nextProductsSnapshot = JSON.stringify({ products: nextProducts, series: nextSeries });
+        const nextProductsSnapshot = JSON.stringify({ products: nextProducts, series: nextSeries, warehouses: nextWarehouses });
         const nextOrdersSnapshot = JSON.stringify(nextOrders);
         if (nextProductsSnapshot !== productsSnapshot) {
           const nextIds = new Set(nextProducts.map(product => product.id));
@@ -398,6 +410,7 @@
           for (const id of removed) delete cart[id];
           products = nextProducts;
           productSeries = nextSeries;
+          productWarehouses = nextWarehouses;
           productsSnapshot = nextProductsSnapshot;
           renderLineFilter();
           renderProducts();
@@ -461,6 +474,12 @@
                   <h3>${escapeHtml(product.name)}</h3>
                   <p>${escapeHtml(product.description)}</p>
                   <span class="availability">Disponible</span>
+                  <div class="warehouse-stock" aria-label="Existencias por almacén">
+                    ${productWarehouses.map(warehouse => {
+                      const quantity = product.stockByWarehouse && product.stockByWarehouse[warehouse.id] || 0;
+                      return quantity > 0 ? `<span>${escapeHtml(warehouse.name)}: ${quantity}</span>` : '';
+                    }).join('')}
+                  </div>
                   <button type="button" data-add-product="${escapeHtml(product.id)}">Agregar al pedido</button>
                 </div>
               </article>
@@ -475,6 +494,7 @@
       if (!product) return;
       cart[id] = Math.min(999, (cart[id] || 0) + 1);
       renderCart();
+      showToast(`${product.name} se agregó al pedido (${cart[id]}).`);
     }
 
     function changeQuantity(id, delta) {
@@ -520,7 +540,11 @@
       const toast = document.getElementById('toast');
       toast.textContent = message;
       toast.hidden = false;
-      setTimeout(() => { toast.hidden = true; }, 4000);
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.hidden = true;
+        toastTimer = null;
+      }, 4000);
     }
 
     function formatUsd(amount) {
@@ -528,11 +552,11 @@
     }
 
     const orderStatusLabels = {
-      new: 'Recibido',
-      accepted: 'Pedido aceptado · preparando cotización',
-      quoted: 'Cotización lista',
-      payment_reported: 'Pago reportado',
-      invoiced: 'Pago confirmado · factura externa registrada',
+      new: 'Pedido recibido · pendiente de aceptación',
+      accepted: 'Pedido aceptado',
+      quoted: 'Pedido aceptado',
+      payment_reported: 'Pedido aceptado',
+      invoiced: 'Pedido aceptado',
       cancelled: 'Cancelado',
     };
 
@@ -544,23 +568,8 @@
       ordersList.innerHTML = orders.map(order => {
         const items = order.items.map(item => `${item.qty} × ${escapeHtml(item.name)}`).join(' · ');
         let actions = '';
-        if (['quoted', 'payment_reported', 'invoiced'].includes(order.status)) {
+        if (['quoted', 'invoiced'].includes(order.status)) {
           actions += `<a class="button-link" href="/api/consultants/orders/${encodeURIComponent(order.id)}/quote.pdf">Descargar cotización PDF</a>`;
-        }
-        if (order.status === 'quoted') {
-          actions += `
-            <form class="payment-form" data-payment-order="${escapeHtml(order.id)}">
-              <label class="sr-only" for="payment-${escapeHtml(order.id)}">Referencia del pago</label>
-              <input id="payment-${escapeHtml(order.id)}" name="reference" maxlength="100" placeholder="Referencia de pago (opcional)">
-              <button type="submit">Ya pagué</button>
-            </form>
-          `;
-        }
-        if (order.status === 'payment_reported') {
-          actions += '<span class="muted small">El administrador verificará el pago.</span>';
-        }
-        if (order.status === 'invoiced') {
-          actions += `<span class="muted small">Factura externa: ${escapeHtml(order.invoiceReference || 'registrada')}</span>`;
         }
         const subtotal = Number.isFinite(order.subtotal) ? order.subtotal : order.total;
         const discountAmount = Number.isFinite(order.discountAmount) ? order.discountAmount : 0;
@@ -626,7 +635,11 @@
         heading.textContent = product.name;
         card.appendChild(heading);
         const description = document.createElement('p');
-        description.textContent = `${product.sku} · ${product.lineName} · Disponible`;
+        const warehouseBalances = productWarehouses
+          .map(warehouse => `${warehouse.name}: ${product.stockByWarehouse && product.stockByWarehouse[warehouse.id] || 0}`)
+          .filter(balance => !balance.endsWith(': 0'))
+          .join(' · ');
+        description.textContent = `${product.sku} · ${product.lineName} · ${warehouseBalances}`;
         card.appendChild(description);
         const button = document.createElement('button');
         button.type = 'button';
@@ -685,6 +698,27 @@
       });
     });
     syncThemeControls();
+
+    document.querySelectorAll('[data-install-app]').forEach(button => {
+      button.addEventListener('click', async () => {
+        if (!installPrompt) {
+          showToast('En el menú del navegador elige “Instalar aplicación” o “Añadir a pantalla de inicio”.');
+          return;
+        }
+        installPrompt.prompt();
+        await installPrompt.userChoice;
+        installPrompt = null;
+      });
+    });
+    window.addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      installPrompt = event;
+    });
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js').catch(error => {
+        console.error('No se pudo preparar la instalación sin conexión.', error);
+      });
+    }
 
     document.getElementById('loginForm').addEventListener('submit', async event => {
       event.preventDefault();
@@ -747,26 +781,6 @@
       if (remove) {
         delete cart[remove.dataset.removeProduct];
         renderCart();
-      }
-    });
-    ordersList.addEventListener('submit', async event => {
-      const form = event.target.closest('[data-payment-order]');
-      if (!form) return;
-      event.preventDefault();
-      const button = form.querySelector('button');
-      button.disabled = true;
-      try {
-        const response = await fetch(`/api/consultants/orders/${encodeURIComponent(form.dataset.paymentOrder)}/payment`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ reference: form.elements.reference.value }),
-        });
-        await responseData(response);
-        showToast('Pago reportado. El administrador verificará la transferencia.');
-        await refreshPortalData();
-      } catch (error) {
-        showPortalNotice(error.message);
-        button.disabled = false;
       }
     });
     document.getElementById('submitOrder').addEventListener('click', submitOrder);

@@ -52,6 +52,17 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   const health = await fetch(`${baseUrl}/health`);
   assert.equal(health.status, 200);
   assert.equal(await health.text(), 'ok');
+  const manifestResponse = await fetch(`${baseUrl}/manifest.webmanifest`);
+  assert.equal(manifestResponse.status, 200);
+  assert.equal((await manifestResponse.json()).display, 'standalone');
+  const serviceWorkerResponse = await fetch(`${baseUrl}/service-worker.js`);
+  assert.equal(serviceWorkerResponse.status, 200);
+  assert.equal(serviceWorkerResponse.headers.get('service-worker-allowed'), '/');
+  for (const iconSize of [192, 512]) {
+    const iconResponse = await fetch(`${baseUrl}/static/images/app-icon-${iconSize}.png`);
+    assert.equal(iconResponse.status, 200);
+    assert.match(iconResponse.headers.get('content-type'), /image\/png/);
+  }
 
   const unauthenticatedCatalog = await fetch(`${baseUrl}/api/consultants/products`);
   assert.equal(unauthenticatedCatalog.status, 401);
@@ -127,7 +138,7 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   assert.ok(activeProducts.every(product =>
     product.stock === 10 && Number.isInteger(product.price) && product.price >= 10 && product.price <= 60
   ));
-  assert.equal(store.get().meta.catalogVersion, 3);
+  assert.equal(store.get().meta.catalogVersion, 4);
   assert.ok(migratedProducts.products.some(product => product.sku === 'MO-BEL-1111-1KG'));
   assert.ok(migratedProducts.products.some(product => product.sku === 'MO-BEL-9621-KIT-3D'));
   assert.ok(migratedProducts.products.some(product => product.sku === 'MO-CEMENT-RAPID-FINO-22KG'));
@@ -144,6 +155,9 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
     if (product.active === false) continue;
     product.stock = 0;
     product.price = null;
+    product.stockByWarehouse = Object.fromEntries(
+      ['warehouse-1', 'warehouse-2', 'warehouse-3', 'warehouse-4'].map(id => [id, 0])
+    );
   }
   store.saveNow();
 
@@ -209,6 +223,7 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   assert.deepEqual(emptyCatalog.products, []);
   assert.equal(emptyCatalog.series.length, 10);
   assert.ok(emptyCatalog.series.some(series => series.name === 'Serie Belzona 6000'));
+  assert.equal(emptyCatalog.warehouses.length, 4);
 
   const targetProduct = activeProducts.find(product => product.sku === 'MO-BEL-1111-1KG');
   const secondProduct = activeProducts.find(product => product.sku === 'MO-BEL-1111-2KG');
@@ -229,6 +244,7 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       direction: 'in',
+      warehouseId: 'warehouse-2',
       reference: 'BULK-IN-1',
       items: [{ id: targetProduct.id, qty: 5 }, { id: secondProduct.id, qty: 10 }],
     }),
@@ -240,8 +256,9 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       direction: 'out',
+      warehouseId: 'warehouse-1',
       reference: 'BULK-OUT-FAIL',
-      items: [{ id: targetProduct.id, qty: 18 }, { id: secondProduct.id, qty: 5 }],
+      items: [{ id: targetProduct.id, qty: 13 }, { id: secondProduct.id, qty: 5 }],
     }),
   });
   assert.equal(rejectedBulkRemoval.status, 409);
@@ -253,6 +270,7 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       direction: 'out',
+      warehouseId: 'warehouse-2',
       reference: 'BULK-OUT-1',
       items: [{ id: targetProduct.id, qty: 2 }, { id: secondProduct.id, qty: 3 }],
     }),
@@ -266,7 +284,16 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   const catalogResponse = await consultantFetch('/api/consultants/products');
   const catalog = await catalogResponse.json();
   assert.equal(catalog.products.length, 2);
-  assert.ok(catalog.products.every(product => !('price' in product) && !('stock' in product) && product.available));
+  assert.ok(catalog.products.every(product =>
+    !('price' in product) && !('stock' in product) && product.available &&
+    Object.keys(product.stockByWarehouse).length === 4
+  ));
+  assert.deepEqual(catalog.products.find(product => product.id === targetProduct.id).stockByWarehouse, {
+    'warehouse-1': 12,
+    'warehouse-2': 3,
+    'warehouse-3': 0,
+    'warehouse-4': 0,
+  });
 
   const orderResponse = await consultantFetch('/api/consultants/orders', {
     method: 'POST',
@@ -285,6 +312,7 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   assert.equal(order.status, 'new');
   assert.equal(order.tierId, 'level2');
   assert.equal(order.tierDiscountPercent, 12);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 15);
 
   const archiveOpenProduct = await adminFetch(`/api/admin/products/${targetProduct.id}`, {
     method: 'PATCH',
@@ -364,26 +392,97 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   assert.match(quotePdf.headers.get('content-type'), /application\/pdf/);
   assert.equal(Buffer.from(await quotePdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
 
-  const paymentReport = await consultantFetch(`/api/consultants/orders/${order.id}/payment`, {
+  const competingOrderResponse = await consultantFetch('/api/consultants/orders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items: [{ id: targetProduct.id, qty: 13 }] }),
+  });
+  assert.equal(competingOrderResponse.status, 201);
+  const competingOrder = (await competingOrderResponse.json()).order;
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 15);
+  const acceptCompetingOrder = await adminFetch(`/api/admin/orders/${competingOrder.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'accept' }),
+  });
+  assert.equal(acceptCompetingOrder.status, 200);
+  const quoteCompetingOrder = await adminFetch(`/api/admin/orders/${competingOrder.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'issue_quote' }),
+  });
+  assert.equal(quoteCompetingOrder.status, 200);
+  const competingWarehouseInsufficient = await adminFetch(`/api/admin/orders/${competingOrder.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'confirm_payment',
+      invoiceReference: 'FAC-WAREHOUSE-INSUFFICIENT',
+      warehouseAssignments: [{ productId: targetProduct.id, warehouseId: 'warehouse-1' }],
+    }),
+  });
+  assert.equal(competingWarehouseInsufficient.status, 409);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 15);
+
+  const removedPaymentReport = await consultantFetch(`/api/consultants/orders/${order.id}/payment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ reference: 'TRANSFER-123' }),
   });
-  assert.equal(paymentReport.status, 200);
-  assert.equal((await paymentReport.json()).order.status, 'payment_reported');
+  assert.equal(removedPaymentReport.status, 404);
+
+  const missingWarehouseChoice = await adminFetch(`/api/admin/orders/${order.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'confirm_payment',
+      invoiceReference: 'FAC-NO-WAREHOUSE',
+      warehouseAssignments: [],
+    }),
+  });
+  assert.equal(missingWarehouseChoice.status, 400);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 15);
 
   const invoiceRecorded = await adminFetch(`/api/admin/orders/${order.id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'confirm_payment', invoiceReference: 'FAC-EXT-1001' }),
+    body: JSON.stringify({
+      action: 'confirm_payment',
+      invoiceReference: 'FAC-EXT-1001',
+      warehouseAssignments: [{ productId: targetProduct.id, warehouseId: 'warehouse-2' }],
+    }),
   });
   assert.equal(invoiceRecorded.status, 200);
   assert.equal((await invoiceRecorded.json()).order.status, 'invoiced');
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 12);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stockByWarehouse['warehouse-1'], 12);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stockByWarehouse['warehouse-2'], 0);
+  const rejectedInsufficientPaidOrder = await adminFetch(`/api/admin/orders/${competingOrder.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'confirm_payment',
+      invoiceReference: 'FAC-OVERSTOCK',
+      warehouseAssignments: [{ productId: targetProduct.id, warehouseId: 'warehouse-1' }],
+    }),
+  });
+  assert.equal(rejectedInsufficientPaidOrder.status, 409);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 12);
+  const cancelCompetingOrder = await adminFetch(`/api/admin/orders/${competingOrder.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'cancel' }),
+  });
+  assert.equal(cancelCompetingOrder.status, 200);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 12);
 
   const consultantOrders = await (await consultantFetch('/api/consultants/orders')).json();
-  assert.equal(consultantOrders.orders[0].invoiceReference, 'FAC-EXT-1001');
-  assert.equal(consultantOrders.orders[0].discountPercent, 15);
-  assert.equal(consultantOrders.orders[0].discountAmount, 56.48);
+  const publicPaidOrder = consultantOrders.orders.find(item => item.id === order.id);
+  assert.equal(publicPaidOrder.status, 'invoiced');
+  assert.equal('invoiceReference' in publicPaidOrder, false);
+  assert.equal('paymentReportedAt' in publicPaidOrder, false);
+  assert.equal(publicPaidOrder.discountPercent, 15);
+  assert.equal(publicPaidOrder.discountAmount, 56.48);
 
   const secondOrderResponse = await consultantFetch('/api/consultants/orders', {
     method: 'POST',
@@ -439,7 +538,11 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
   const directPayment = await adminFetch(`/api/admin/orders/${thirdOrder.id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'confirm_payment', invoiceReference: 'FAC-EXT-1002' }),
+    body: JSON.stringify({
+      action: 'confirm_payment',
+      invoiceReference: 'FAC-EXT-1002',
+      warehouseAssignments: [{ productId: secondProduct.id, warehouseId: 'warehouse-2' }],
+    }),
   });
   assert.equal(directPayment.status, 200);
   assert.equal((await directPayment.json()).order.status, 'invoiced');
@@ -525,23 +628,30 @@ test('consultant approval, inventory, quotes and external invoice tracking', asy
 
   assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 12);
 
-  const activeProductsBeforeV3Migration = store.get().products.filter(product => product.active !== false);
-  const activeProductIds = activeProductsBeforeV3Migration.map(product => product.id);
-  store.get().meta.catalogVersion = 2;
-  for (const product of activeProductsBeforeV3Migration) {
-    product.stock = 0;
-    product.price = null;
-  }
+  const activeProductsBeforeV4Migration = store.get().products.filter(product => product.active !== false);
+  const activeProductIds = activeProductsBeforeV4Migration.map(product => product.id);
+  store.get().meta.catalogVersion = 3;
+  const productBeforeWarehouseMigration = store.get().products.find(product => product.id === targetProduct.id);
+  productBeforeWarehouseMigration.stock = 8;
+  for (const product of activeProductsBeforeV4Migration) delete product.stockByWarehouse;
+  store.get().orders.push({
+    id: 'legacy-open-order-for-migration',
+    number: 101,
+    consultantId,
+    items: [{ id: targetProduct.id, qty: 4 }],
+    status: 'accepted',
+    createdAt: '2026-12-02T00:00:00.000Z',
+  });
   store.saveNow();
   createApp();
 
-  const version3Products = store.get().products.filter(product => product.active !== false);
-  assert.equal(store.get().meta.catalogVersion, 3);
-  assert.deepEqual(version3Products.map(product => product.id), activeProductIds);
-  assert.ok(version3Products.every(product =>
-    product.stock === 10 && Number.isInteger(product.price) && product.price >= 10 && product.price <= 60
-  ));
-  const migratedPrices = version3Products.map(product => product.price);
+  const version4Products = store.get().products.filter(product => product.active !== false);
+  assert.equal(store.get().meta.catalogVersion, 4);
+  assert.deepEqual(version4Products.map(product => product.id), activeProductIds);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stock, 12);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stockByWarehouse['warehouse-1'], 12);
+  assert.equal(store.get().products.find(product => product.id === targetProduct.id).stockByWarehouse['warehouse-4'], 0);
+  const migratedPrices = version4Products.map(product => product.price);
   createApp();
   assert.deepEqual(
     store.get().products.filter(product => product.active !== false).map(product => product.price),
