@@ -73,8 +73,8 @@
     button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
     button.secondary { background: var(--panel-2); border-color: var(--line); color: var(--text); }
     button.secondary:hover { background: color-mix(in srgb, var(--panel-2) 70%, var(--line)); border-color: color-mix(in srgb, var(--line) 80%, var(--muted)); }
-    button.success { background: #166534; border-color: #166534; }
-    button.success:hover { background: #14532d; border-color: #14532d; }
+    button.success { background: #15803d; border-color: #15803d; color: #ffffff; }
+    button.success:hover { background: #166534; border-color: #166534; }
     button.danger { background: transparent; border-color: var(--line); color: var(--danger); }
     button.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }
     input, select { width: 100%; min-height: 44px; margin: 5px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); transition: border-color .18s ease, box-shadow .18s ease; }
@@ -183,16 +183,41 @@
     .price-form button { min-height: 38px; padding: 7px 10px; font-size: 12px; }
     .date-filter { display: flex; align-items: center; gap: 9px; margin: 12px 0; }
     .date-filter select, .date-filter input { width: auto; min-width: 150px; }
-    .order-items { margin: 7px 0; color: var(--muted); font-size: 13px; }
-    .order-total { color: var(--accent-text); font-weight: 750; }
-    .invoice-form, .quote-form { display: flex; flex: 1 1 300px; gap: 8px; }
-    .invoice-form input { min-width: 140px; min-height: 40px; margin: 0; }
-    .warehouse-allocations { display: grid; flex: 1 1 100%; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
-    .warehouse-choice { margin: 0; }
-    .warehouse-choice select { min-height: 40px; margin-top: 4px; }
-    .quote-form input { width: 100px; min-width: 90px; min-height: 40px; margin: 0; }
-    .quote-form span { align-self: center; color: var(--muted); }
-    .invoice-form button, .quote-form button { flex: 0 0 auto; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .order-items { margin: 8px 0 6px; color: var(--muted); font-size: 13px; }
+    .order-total { margin: 4px 0 0; color: var(--accent-text); font-weight: 750; }
+    .order-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .order-action-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+    .order-action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .quote-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+    .quote-field { display: flex; flex-direction: column; gap: 5px; }
+    .quote-field label { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .quote-input-wrap { position: relative; display: flex; align-items: center; width: 116px; }
+    .quote-input-wrap input { width: 100%; min-height: 42px; margin: 0; padding-right: 30px; }
+    .quote-input-wrap .input-suffix { position: absolute; right: 12px; color: var(--muted); font-size: 13px; font-weight: 650; pointer-events: none; }
+    .quote-form button, .order-action-row > button, .order-action-group > button, .order-action-group > .button-link { min-height: 42px; }
+    .invoice-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+    .invoice-panel-title { margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .warehouse-allocations { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .warehouse-choice { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .warehouse-choice select { min-height: 42px; margin-top: 5px; }
+    .invoice-submit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+    .invoice-field { display: flex; flex-direction: column; gap: 5px; }
+    .invoice-field label { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .invoice-field input { min-height: 42px; margin: 0; }
+    .invoice-submit-row button { min-height: 42px; white-space: nowrap; }
+    .import-card { margin: 12px 0 18px; padding: 16px; border: 1px dashed color-mix(in srgb, var(--brand) 38%, var(--line)); border-radius: 14px; background: var(--panel-2); }
+    .import-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .import-card h3 { margin: 0 0 3px; font-size: 15px; color: var(--navy); }
+    .import-card p { margin: 0; font-size: 13px; color: var(--muted); }
+    .import-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .file-upload-btn { min-height: 40px; padding: 8px 15px; border: 1px solid var(--brand); border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: background .18s ease, border-color .18s ease; }
+    .file-upload-btn:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+    .file-upload-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .import-status { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+    .import-status.ok { color: var(--ok); }
+    .import-status.error { color: var(--danger); }
+    .import-status.warning { color: var(--warning); }
     @media (max-width: 820px) {
       .product-create-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .pricing-tier-fields { grid-template-columns: 1fr; }
@@ -247,8 +272,15 @@
       .product-cell { min-width: 0; }
       .product-info img { width: 48px; height: 42px; }
       .price-form { min-width: 0; }
-      .invoice-form, .quote-form { flex-direction: column; }
-      .quote-form input { width: 100%; }
+      .order-action-row { flex-direction: column; align-items: stretch; }
+      .order-action-group { width: 100%; }
+      .order-action-group > button, .order-action-group > .button-link, .order-action-row > button { flex: 1 1 auto; }
+      .quote-form { flex-direction: column; align-items: stretch; }
+      .quote-input-wrap { width: 100%; }
+      .invoice-submit-row { grid-template-columns: 1fr; }
+      .invoice-submit-row button { width: 100%; }
+      .import-controls { width: 100%; }
+      .import-controls .file-upload-btn, .import-controls button { flex: 1 1 auto; justify-content: center; }
     }
   </style>
 </head>
@@ -399,6 +431,23 @@
       <section id="panel-stock" class="panel" role="tabpanel" aria-labelledby="tab-stock" data-admin-panel="stock" hidden>
         <h2>Recepción de mercancía</h2>
         <p class="panel-intro">Registra entradas o salidas de varios productos en un almacén, con una referencia común.</p>
+        <div class="import-card">
+          <div class="import-card-head">
+            <div>
+              <h3>Importar desde Excel o CSV</h3>
+              <p>Sube un archivo <code>.xlsx</code>, <code>.xls</code> o <code>.csv</code> con columnas <strong>SKU</strong> y <strong>Cantidad</strong>. Los productos se cargarán abajo para que los revises antes de registrar.</p>
+            </div>
+            <div class="import-controls">
+              <button id="downloadStockTemplate" class="secondary" type="button">Descargar plantilla</button>
+              <label class="file-upload-btn" for="stockImportFile">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Subir Excel / CSV
+                <input id="stockImportFile" type="file" accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
+              </label>
+            </div>
+          </div>
+          <p id="stockImportStatus" class="import-status" aria-live="polite" hidden></p>
+        </div>
         <form id="stockMovementForm" class="stock-movement-form">
           <div>
             <div class="stock-movement-header">
@@ -753,23 +802,29 @@
         const items = (order.items || []).map(item => `${item.qty} × ${escapeHtml(item.name)}`).join(' · ');
         let actions = '';
         if (!legacy && order.status === 'new') {
-          actions += `<button type="button" data-order-action="accept" data-order-id="${escapeHtml(order.id)}">Aceptar solicitud</button>`;
+          actions += `
+            <div class="order-action-row">
+              <button type="button" data-order-action="accept" data-order-id="${escapeHtml(order.id)}">Aceptar solicitud</button>
+              <button class="danger" type="button" data-order-action="cancel" data-order-id="${escapeHtml(order.id)}">Cancelar pedido</button>
+            </div>
+          `;
         }
         if (!legacy && order.status === 'accepted') {
           actions += `
-            <form class="quote-form" data-quote-order="${escapeHtml(order.id)}">
-              <label class="sr-only" for="quote-discount-${escapeHtml(order.id)}">Descuento de esta cotización (%)</label>
-              <input id="quote-discount-${escapeHtml(order.id)}" name="discountPercent" type="number" min="0" max="100" step="0.01" required value="${order.tierDiscountPercent ?? 0}" aria-label="Descuento de esta cotización, porcentaje">
-              <span aria-hidden="true">%</span>
-              <button type="submit">Enviar cotización</button>
-            </form>
+            <div class="order-action-row">
+              <form class="quote-form" data-quote-order="${escapeHtml(order.id)}">
+                <div class="quote-field">
+                  <label for="quote-discount-${escapeHtml(order.id)}">Descuento (%)</label>
+                  <div class="quote-input-wrap">
+                    <input id="quote-discount-${escapeHtml(order.id)}" name="discountPercent" type="number" min="0" max="100" step="0.01" required value="${order.tierDiscountPercent ?? 0}" aria-label="Descuento de esta cotización, porcentaje">
+                    <span class="input-suffix" aria-hidden="true">%</span>
+                  </div>
+                </div>
+                <button type="submit">Enviar cotización</button>
+              </form>
+              <button class="danger" type="button" data-order-action="cancel" data-order-id="${escapeHtml(order.id)}">Cancelar pedido</button>
+            </div>
           `;
-        }
-        if (!legacy && ['quoted', 'payment_reported'].includes(order.status)) {
-          actions += `<a class="button-link" href="/api/admin/orders/${encodeURIComponent(order.id)}/quote.pdf">Descargar cotización</a>`;
-        }
-        if (!legacy && ['new', 'accepted', 'quoted', 'payment_reported'].includes(order.status)) {
-          actions += `<button class="danger" type="button" data-order-action="cancel" data-order-id="${escapeHtml(order.id)}">Cancelar pedido</button>`;
         }
         if (!legacy && ['quoted', 'payment_reported'].includes(order.status)) {
           const warehouseChoices = (order.items || []).map((item, index) => {
@@ -781,7 +836,7 @@
             }).join('');
             return `
               <label class="warehouse-choice" for="warehouse-${escapeHtml(order.id)}-${index}">
-                ${escapeHtml(item.name)} · ${item.qty} unidades
+                ${escapeHtml(item.name)} · ${item.qty} ${item.qty === 1 ? 'unidad' : 'unidades'}
                 <select id="warehouse-${escapeHtml(order.id)}-${index}" data-warehouse-product="${escapeHtml(item.id)}" data-required-quantity="${item.qty}" required>
                   <option value="">Selecciona un almacén</option>${choices}
                 </select>
@@ -789,11 +844,22 @@
             `;
           }).join('');
           actions += `
+            <div class="order-action-row">
+              <div class="order-action-group">
+                <a class="button-link" href="/api/admin/orders/${encodeURIComponent(order.id)}/quote.pdf">Descargar cotización</a>
+              </div>
+              <button class="danger" type="button" data-order-action="cancel" data-order-id="${escapeHtml(order.id)}">Cancelar pedido</button>
+            </div>
             <form class="invoice-form" data-confirm-order="${escapeHtml(order.id)}">
+              <p class="invoice-panel-title">Confirmar pago y descontar stock</p>
               <div class="warehouse-allocations">${warehouseChoices}</div>
-              <label class="sr-only" for="invoice-${escapeHtml(order.id)}">Número de factura externa</label>
-              <input id="invoice-${escapeHtml(order.id)}" name="invoiceReference" required maxlength="100" placeholder="N.º de factura emitida">
-              <button class="success" type="submit">Marcar como pagado</button>
+              <div class="invoice-submit-row">
+                <div class="invoice-field">
+                  <label for="invoice-${escapeHtml(order.id)}">Número de factura externa</label>
+                  <input id="invoice-${escapeHtml(order.id)}" name="invoiceReference" required maxlength="100" placeholder="N.º de factura emitida">
+                </div>
+                <button class="success" type="submit">Marcar como pagado</button>
+              </div>
             </form>
           `;
         }
@@ -960,6 +1026,166 @@
     document.getElementById('addStockMovementItem').addEventListener('click', () => {
       stockRows.push({ productId: '', quantity: '' });
       renderStockMovementRows();
+    });
+
+    const stockImportStatus = document.getElementById('stockImportStatus');
+    function setStockImportStatus(message, tone = '') {
+      stockImportStatus.textContent = message;
+      stockImportStatus.className = `import-status${tone ? ' ' + tone : ''}`;
+      stockImportStatus.hidden = !message;
+    }
+
+    function normalizeKey(value) {
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    }
+
+    function parseCsvRows(text) {
+      const cleaned = text.replace(/^\uFEFF/, '');
+      const lines = cleaned.split(/\r?\n/).filter(line => line.trim() !== '');
+      if (!lines.length) return [];
+      const delimiter = lines[0].includes(';') && !lines[0].includes(',') ? ';' : lines[0].includes('\t') && !lines[0].includes(',') ? '\t' : ',';
+      return lines.map(line => {
+        const cols = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+            else inQuotes = !inQuotes;
+          } else if (ch === delimiter && !inQuotes) {
+            cols.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        cols.push(cur.trim());
+        return cols;
+      });
+    }
+
+    let xlsxLoaderPromise = null;
+    function loadXlsxLibrary() {
+      if (window.XLSX) return Promise.resolve(window.XLSX);
+      if (!xlsxLoaderPromise) {
+        xlsxLoaderPromise = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+          script.onload = () => resolve(window.XLSX);
+          script.onerror = () => {
+            xlsxLoaderPromise = null;
+            reject(new Error('No se pudo cargar el lector de Excel. Prueba guardando el archivo como CSV.'));
+          };
+          document.head.appendChild(script);
+        });
+      }
+      return xlsxLoaderPromise;
+    }
+
+    function applyImportedStockRows(rows) {
+      if (!rows.length) {
+        setStockImportStatus('El archivo está vacío.', 'error');
+        return;
+      }
+      const productHeaders = new Set(['sku', 'codigo', 'code', 'producto', 'product', 'nombre', 'name', 'id']);
+      const qtyHeaders = new Set(['cantidad', 'qty', 'quantity', 'unidades', 'stock', 'amount', 'cant']);
+      const firstRowNorm = rows[0].map(cell => normalizeKey(cell));
+      let skuIdx = firstRowNorm.findIndex(cell => productHeaders.has(cell));
+      let qtyIdx = firstRowNorm.findIndex(cell => qtyHeaders.has(cell));
+      let startIndex = 1;
+      if (skuIdx === -1 || qtyIdx === -1) {
+        skuIdx = 0;
+        qtyIdx = 1;
+        const secondCell = Number(String(rows[0][1] || '').replace(',', '.'));
+        startIndex = Number.isFinite(secondCell) && secondCell > 0 ? 0 : 1;
+      }
+      const activeProducts = products.filter(product => product.active !== false);
+      const matched = [];
+      const unmatched = [];
+      for (let i = startIndex; i < rows.length; i++) {
+        const rawKey = String(rows[i][skuIdx] || '').trim();
+        const rawQty = String(rows[i][qtyIdx] || '').trim().replace(',', '.');
+        if (!rawKey && !rawQty) continue;
+        const qty = Math.round(Number(rawQty));
+        if (!Number.isFinite(qty) || qty <= 0) {
+          unmatched.push(`Fila ${i + 1}: cantidad inválida (${rawQty || 'vacía'})`);
+          continue;
+        }
+        const keyNorm = normalizeKey(rawKey);
+        const product = activeProducts.find(item =>
+          normalizeKey(item.sku) === keyNorm ||
+          normalizeKey(item.code) === keyNorm ||
+          normalizeKey(item.name) === keyNorm ||
+          normalizeKey(item.id) === keyNorm
+        );
+        if (!product) {
+          unmatched.push(`Fila ${i + 1}: "${rawKey}" no encontrado`);
+          continue;
+        }
+        const existing = matched.find(entry => entry.productId === product.id);
+        if (existing) existing.quantity = String(Number(existing.quantity) + qty);
+        else matched.push({ productId: product.id, quantity: String(qty) });
+      }
+      if (!matched.length) {
+        setStockImportStatus(unmatched.length
+          ? `No se pudo coincidir ningún producto. ${unmatched.slice(0, 4).join(' · ')}`
+          : 'No se encontraron filas con SKU y cantidad válidos.', 'error');
+        return;
+      }
+      stockRows = matched;
+      renderStockMovementRows();
+      const summary = `Se cargaron ${matched.length} producto${matched.length === 1 ? '' : 's'} para revisar antes de registrar.`;
+      if (unmatched.length) {
+        setStockImportStatus(`${summary} Sin coincidencia (${unmatched.length}): ${unmatched.slice(0, 4).join(' · ')}${unmatched.length > 4 ? '…' : ''}`, 'warning');
+      } else {
+        setStockImportStatus(summary, 'ok');
+      }
+    }
+
+    document.getElementById('downloadStockTemplate').addEventListener('click', () => {
+      const sample = products.filter(p => p.active !== false).slice(0, 3);
+      const lines = ['SKU,Cantidad'];
+      if (sample.length) {
+        sample.forEach((product, idx) => lines.push(`"${String(product.sku).replace(/"/g, '""')}",${idx === 0 ? 10 : 5}`));
+      } else {
+        lines.push('BEL-1111-1KG,10');
+      }
+      const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'plantilla-recepcion-stock.csv';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('stockImportFile').addEventListener('change', async event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const lower = file.name.toLowerCase();
+        setStockImportStatus(`Leyendo ${file.name}…`);
+        if (lower.endsWith('.csv')) {
+          const text = await file.text();
+          applyImportedStockRows(parseCsvRows(text));
+        } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
+          const XLSX = await loadXlsxLibrary();
+          const buffer = await file.arrayBuffer();
+          const workbook = XLSX.read(buffer, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+          applyImportedStockRows(rows);
+        } else {
+          setStockImportStatus('Formato no compatible. Usa un archivo .xlsx, .xls o .csv.', 'error');
+        }
+      } catch (error) {
+        setStockImportStatus(error.message || 'No se pudo leer el archivo.', 'error');
+      } finally {
+        event.target.value = '';
+      }
     });
 
     stockMovementItems.addEventListener('change', event => {
