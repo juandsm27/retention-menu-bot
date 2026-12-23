@@ -19,45 +19,47 @@
   <title>Belzona · Portal de consultores</title>
   <style>
     :root {
-      --brand: #1716df;
-      --brand-hover: #1211b8;
-      --accent: #c2410c;
-      --navy: #091b4a;
-      --on-brand: #fff;
-      --bg: #f5f7fb;
+      --brand: #000f22;
+      --brand-hover: #0d2444;
+      --accent: #ff6a14;
+      --accent-text: #c94c00;
+      --navy: #000f22;
+      --on-brand: #ffffff;
+      --bg: #f6f7f9;
       --panel: #ffffff;
-      --panel-2: #eff4fa;
-      --line: #dbe4ef;
-      --text: #102a43;
-      --muted: #5a6f85;
+      --panel-2: #eef1f5;
+      --line: #d6dde6;
+      --text: #000f22;
+      --muted: #4b5563;
       --danger: #c62828;
       --ok: #167447;
-      --warning: #8a5b00;
+      --warning: #9a5200;
       --radius: 16px;
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, .05), 0 4px 12px rgba(15, 23, 42, .04);
-      --shadow-md: 0 8px 28px rgba(15, 23, 42, .07);
-      --shadow-lg: 0 18px 46px rgba(15, 23, 42, .16);
+      --shadow-sm: 0 1px 2px rgba(0, 15, 34, .06), 0 4px 12px rgba(0, 15, 34, .05);
+      --shadow-md: 0 8px 28px rgba(0, 15, 34, .09);
+      --shadow-lg: 0 18px 46px rgba(0, 15, 34, .2);
       --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       color-scheme: light;
     }
     :root[data-theme="dark"] {
-      --brand: #5568f8;
-      --brand-hover: #6778fa;
-      --accent: #ff9e73;
-      --navy: #eef3ff;
-      --on-brand: #fff;
-      --bg: #0a101d;
-      --panel: #111b2e;
-      --panel-2: #18263d;
-      --line: #283a54;
-      --text: #e8eff7;
-      --muted: #9eb0c6;
+      --brand: #ff6a14;
+      --brand-hover: #ff8238;
+      --accent: #ff6a14;
+      --accent-text: #ff9456;
+      --navy: #ffffff;
+      --on-brand: #000f22;
+      --bg: #000f22;
+      --panel: #071930;
+      --panel-2: #0d2340;
+      --line: #1e3554;
+      --text: #ffffff;
+      --muted: #a9b7c9;
       --danger: #ff858b;
       --ok: #74e0a9;
-      --warning: #f5c96e;
-      --shadow-sm: 0 2px 6px rgba(0, 0, 0, .28);
-      --shadow-md: 0 10px 30px rgba(0, 0, 0, .35);
-      --shadow-lg: 0 20px 52px rgba(0, 0, 0, .55);
+      --warning: #ffbe6b;
+      --shadow-sm: 0 2px 6px rgba(0, 0, 0, .35);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, .45);
+      --shadow-lg: 0 20px 52px rgba(0, 0, 0, .65);
       color-scheme: dark;
     }
     * { box-sizing: border-box; }
@@ -82,7 +84,7 @@
     h1 { margin-bottom: 4px; font-size: 22px; letter-spacing: -.02em; }
     h2 { margin-bottom: 8px; font-size: 19px; letter-spacing: -.015em; }
     h3 { margin-bottom: 6px; font-size: 16px; }
-    a { color: var(--brand); }
+    a { color: var(--accent-text); }
     .muted { color: var(--muted); }
     .small { font-size: 13px; }
     .auth-view { width: min(100% - 32px, 460px); margin: clamp(32px, 9vh, 88px) auto; }
@@ -123,7 +125,7 @@
     .header-cart-btn { position: relative; width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); flex-shrink: 0; }
     .header-cart-btn:hover { background: color-mix(in srgb, var(--panel-2) 70%, var(--line)); border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); color: var(--brand); }
     .header-cart-btn svg { width: 20px; height: 20px; }
-    .cart-badge { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 750; line-height: 19px; text-align: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
+    .cart-badge { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: #ffffff; font-size: 10px; font-weight: 750; line-height: 19px; text-align: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
     .menu-toggle { display: none; width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); flex-shrink: 0; }
     .menu-toggle:hover { background: color-mix(in srgb, var(--panel-2) 70%, var(--line)); border-color: var(--line); }
     .menu-toggle svg { width: 20px; height: 20px; }
@@ -150,7 +152,7 @@
     .product-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: color-mix(in srgb, var(--brand) 28%, var(--line)); }
     .product-image { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--panel-2); }
     .product-body { padding: 14px; }
-    .product-line { display: flex; align-items: center; min-width: 0; flex-wrap: nowrap; justify-content: space-between; gap: 6px; margin-bottom: 8px; color: var(--accent); font-size: 10px; font-weight: 750; letter-spacing: 0; text-transform: uppercase; }
+    .product-line { display: flex; align-items: center; min-width: 0; flex-wrap: nowrap; justify-content: space-between; gap: 6px; margin-bottom: 8px; color: var(--accent-text); font-size: 10px; font-weight: 750; letter-spacing: 0; text-transform: uppercase; }
     .product-line > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .product-sku { flex: 0 0 auto; color: var(--muted); font-size: 10px; letter-spacing: 0; white-space: nowrap; }
     .product-body p { min-height: 1.4em; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
@@ -174,11 +176,11 @@
     .order-card { padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
     .order-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
     .order-head strong { font-size: 15px; }
-    .order-status { display: inline-flex; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--accent); font-size: 11px; font-weight: 700; }
+    .order-status { display: inline-flex; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--accent-text); font-size: 11px; font-weight: 700; }
     .order-items { margin: 8px 0; color: var(--muted); font-size: 13px; }
     .order-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
     .order-actions button, .order-actions a { min-height: 40px; }
-    .order-total { color: var(--accent); font-weight: 700; }
+    .order-total { color: var(--accent-text); font-weight: 700; }
     .toast { position: fixed; left: 50%; bottom: 20px; z-index: 40; max-width: calc(100% - 32px); padding: 11px 16px; transform: translateX(-50%); border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); box-shadow: var(--shadow-lg); }
     .assistant-widget { position: fixed; right: 20px; bottom: 20px; z-index: 25; }
     .assistant-launcher { box-shadow: 0 10px 30px color-mix(in srgb, var(--brand) 25%, transparent); }
@@ -792,7 +794,7 @@
       document.querySelectorAll('[data-theme-label]').forEach(label => {
         label.textContent = isDark ? 'Modo oscuro' : 'Modo claro';
       });
-      document.querySelector('meta[name="theme-color"]').content = isDark ? '#0a101d' : '#ffffff';
+      document.querySelector('meta[name="theme-color"]').content = isDark ? '#000f22' : '#ffffff';
     }
 
     const portalMenu = document.getElementById('portalMenu');
