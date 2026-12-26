@@ -1,8 +1,9 @@
-﻿const CACHE_NAME = 'belzona-inventory-v8';
+﻿const CACHE_NAME = 'belzona-inventory-v9';
 const APP_SHELL = [
   '/',
   '/admin',
   '/manifest.webmanifest?v=4',
+  '/admin-manifest.webmanifest',
   '/static/images/app-icon-192.png?v=4',
   '/static/images/app-icon-512.png?v=4',
   '/static/images/app-icon.svg?v=4',

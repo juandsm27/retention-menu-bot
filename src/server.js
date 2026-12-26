@@ -1,4 +1,4 @@
-const crypto = require('crypto');
+﻿const crypto = require('crypto');
 const path = require('path');
 const { promisify } = require('util');
 const express = require('express');
@@ -363,6 +363,7 @@ function createApp() {
 
   app.get('/health', (req, res) => res.status(200).send('ok'));
   app.get('/manifest.webmanifest', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'manifest.webmanifest')));
+  app.get('/admin-manifest.webmanifest', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'admin-manifest.webmanifest')));
   app.get('/service-worker.js', (req, res) => {
     res.setHeader('Service-Worker-Allowed', '/');
     res.sendFile(path.join(__dirname, '..', 'public', 'service-worker.js'));
