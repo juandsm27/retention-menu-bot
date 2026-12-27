@@ -187,7 +187,7 @@ function createApp() {
   initializeCatalog(db);
 
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '2mb' }));
   const bad = (res, message, status = 400) => res.status(status).json({ error: message });
 
   function readSession(req, cookieName) {
@@ -662,7 +662,22 @@ function createApp() {
       }
       product.active = body.active;
     }
-    if (!Object.hasOwn(body, 'price') && !Object.hasOwn(body, 'active')) return bad(res, 'No se indicó ningún cambio.');
+    if (Object.hasOwn(body, 'image')) {
+      if (body.image === null || body.image === '') {
+        const line = LINE_CATALOG.find(item => item.number === Number(product.line));
+        product.image = (line && line.image) || `/static/images/lines/${product.line}.svg`;
+      } else {
+        const image = String(body.image || '').trim();
+        const isDataImage = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(image);
+        const isStaticPath = image.startsWith('/static/') && !image.includes('..');
+        const isHttpUrl = /^https?:\/\/.+/i.test(image);
+        if ((!isDataImage && !isStaticPath && !isHttpUrl) || image.length > 1500000) {
+          return bad(res, 'Imagen no válida. Usa PNG, JPG, WebP o GIF (máximo 1.5 MB).');
+        }
+        product.image = image;
+      }
+    }
+    if (!Object.hasOwn(body, 'price') && !Object.hasOwn(body, 'active') && !Object.hasOwn(body, 'image')) return bad(res, 'No se indicó ningún cambio.');
     store.save();
     res.json({ product });
   });

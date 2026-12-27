@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'belzona-inventory-v9';
+﻿const CACHE_NAME = 'belzona-inventory-v10';
 const APP_SHELL = [
   '/',
   '/admin',

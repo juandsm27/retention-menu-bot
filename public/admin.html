@@ -164,6 +164,9 @@
     .product-create-form input, .product-create-form select { min-width: 0; }
     .product-create-form button { min-height: 44px; }
     .product-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .product-actions button { min-height: 36px; padding: 6px 11px; font-size: 12px; }
+    .product-info img[data-product-image-trigger] { cursor: pointer; transition: opacity .18s ease, transform .12s ease; }
+    .product-info img[data-product-image-trigger]:hover { opacity: .82; transform: scale(1.03); }
     .archived-product { opacity: .78; }
     .receipt-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
     .table-wrap { overflow-x: auto; }
@@ -420,6 +423,7 @@
             <tbody id="productsTable"><tr><td colspan="5" class="muted">Cargando catálogo…</td></tr></tbody>
           </table>
         </div>
+        <input id="productImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
       </section>
 
       <section id="panel-consultants" class="panel" role="tabpanel" aria-labelledby="tab-consultants" data-admin-panel="consultants" hidden>
@@ -719,6 +723,9 @@
           <input id="price-${escapeHtml(product.id)}" name="price" type="number" min="0.01" step="0.01" value="${product.price === null ? '' : product.price}" placeholder="Sin configurar">
           <button class="secondary" type="submit">Guardar</button>
         </form>`;
+      const hasCustomImage = !String(product.image || '').startsWith('/static/images/lines/');
+      const imageActions = `<button class="secondary" type="button" data-product-action="change-image" data-product-id="${escapeHtml(product.id)}">Cambiar imagen</button>` +
+        (hasCustomImage ? `<button class="secondary" type="button" data-product-action="reset-image" data-product-id="${escapeHtml(product.id)}">Restablecer</button>` : '');
       const action = archived
         ? `<button class="secondary" type="button" data-product-action="restore" data-product-id="${escapeHtml(product.id)}">Restaurar</button>`
         : `<button class="danger" type="button" data-product-action="archive" data-product-id="${escapeHtml(product.id)}">Archivar</button>`;
@@ -726,14 +733,14 @@
         <tr class="${archived ? 'archived-product' : ''}">
           <td class="product-cell" data-label="Producto">
             <div class="product-info">
-              <img src="${escapeHtml(product.image)}" alt="" loading="lazy">
+              <img src="${escapeHtml(product.image)}" alt="" loading="lazy" title="Haz clic para cambiar la imagen" data-product-image-trigger="${escapeHtml(product.id)}">
               <div><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.sku)}</small></div>
             </div>
           </td>
           <td data-label="Stock"><strong>Total: ${product.stock}</strong><small class="stock-breakdown">${warehouseBalances}</small></td>
           <td data-label="Precio USD">${priceCell}</td>
           <td data-label="Estado"><span class="badge ${archived ? 'cancelled' : 'approved'}">${archived ? 'Archivado' : 'Activo'}</span></td>
-          <td data-label="Acciones"><div class="product-actions">${action}</div></td>
+          <td data-label="Acciones"><div class="product-actions">${imageActions}${action}</div></td>
         </tr>
       `;
     }
@@ -1334,10 +1341,112 @@
       }
     });
 
+    const productImageFile = document.getElementById('productImageFile');
+    let pendingImageProductId = null;
+
+    function readAndResizeImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('El archivo seleccionado no es una imagen válida.'));
+          img.onload = () => {
+            const maxDim = 800;
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              const scale = Math.min(maxDim / width, maxDim / height);
+              width = Math.max(1, Math.round(width * scale));
+              height = Math.max(1, Math.round(height * scale));
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const outputType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            let dataUrl = outputType === 'image/png'
+              ? canvas.toDataURL('image/png')
+              : canvas.toDataURL('image/jpeg', 0.85);
+            if (dataUrl.length > 1400000 && outputType === 'image/png') {
+              dataUrl = canvas.toDataURL('image/webp', 0.85);
+            }
+            if (dataUrl.length > 1400000) {
+              reject(new Error('La imagen sigue siendo demasiado grande. Usa una imagen más pequeña.'));
+              return;
+            }
+            resolve(dataUrl);
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    productImageFile.addEventListener('change', async event => {
+      const file = event.target.files && event.target.files[0];
+      const productId = pendingImageProductId;
+      pendingImageProductId = null;
+      event.target.value = '';
+      if (!file || !productId) return;
+      if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
+        refreshStatus.textContent = 'Formato no compatible. Usa PNG, JPG, WebP o GIF.';
+        refreshStatus.classList.add('error');
+        return;
+      }
+      refreshStatus.textContent = 'Subiendo imagen…';
+      refreshStatus.classList.remove('error');
+      try {
+        const dataUrl = await readAndResizeImage(file);
+        await responseData(await fetch(`/api/admin/products/${encodeURIComponent(productId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: dataUrl }),
+        }));
+        productSnapshot = '';
+        await refreshData();
+        refreshStatus.textContent = 'Imagen actualizada correctamente.';
+      } catch (error) {
+        refreshStatus.textContent = error.message || 'No se pudo actualizar la imagen.';
+        refreshStatus.classList.add('error');
+      }
+    });
+
     productsTable.addEventListener('click', async event => {
+      const thumb = event.target.closest('[data-product-image-trigger]');
+      if (thumb) {
+        pendingImageProductId = thumb.dataset.productImageTrigger;
+        productImageFile.click();
+        return;
+      }
       const button = event.target.closest('[data-product-action]');
       if (!button) return;
-      const archive = button.dataset.productAction === 'archive';
+      const action = button.dataset.productAction;
+      if (action === 'change-image') {
+        pendingImageProductId = button.dataset.productId;
+        productImageFile.click();
+        return;
+      }
+      if (action === 'reset-image') {
+        if (!confirm('¿Restablecer la imagen predeterminada de la serie para este producto?')) return;
+        button.disabled = true;
+        try {
+          await responseData(await fetch(`/api/admin/products/${encodeURIComponent(button.dataset.productId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: null }),
+          }));
+          productSnapshot = '';
+          await refreshData();
+          refreshStatus.textContent = 'Imagen restablecida.';
+        } catch (error) {
+          refreshStatus.textContent = error.message;
+          refreshStatus.classList.add('error');
+          button.disabled = false;
+        }
+        return;
+      }
+      const archive = action === 'archive';
       if (archive && !confirm('¿Archivar el producto y ocultarlo del catálogo de consultores?')) return;
       button.disabled = true;
       try {
