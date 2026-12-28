@@ -9,15 +9,127 @@ const U = require('./util');
 
 const ADMIN_COOKIE = 'rmb_admin';
 const CONSULTANT_COOKIE = 'rmb_consultant';
-const CATALOG_VERSION = 4;
+const CATALOG_VERSION = 5;
 const SESSION_AGE = 30 * 24 * 60 * 60;
 const TIER_IDS = ['level1', 'level2', 'level3'];
 const WAREHOUSES = [
-  { id: 'warehouse-1', name: 'Almacén 1' },
-  { id: 'warehouse-2', name: 'Almacén 2' },
-  { id: 'warehouse-3', name: 'Almacén 3' },
-  { id: 'warehouse-4', name: 'Almacén 4' },
+  { id: 'warehouse-1', name: 'Barcelona' },
+  { id: 'warehouse-2', name: 'Transito' },
+  { id: 'warehouse-3', name: 'Delicias' },
+  { id: 'warehouse-4', name: 'A2' },
 ];
+const ACTUAL_INVENTORY_BY_SKU = {
+  'warehouse-1': { // Barcelona (23/12/26)
+    'MO-BEL-1111-1KG': 12,
+    'MO-BEL-1111-2KG': 3,
+    'MO-BEL-1161-5KG': 1,
+    'MO-BEL-1212-450G': 16,
+    'MO-BEL-1221-125G': 5,
+    'MO-BEL-1251-1KG': 3,
+    'MO-BEL-1391T-1KG': 4,
+    'MO-BEL-1311-2KG': 1,
+    'MO-BEL-1321-1KG': 2,
+    'MO-BEL-1983-3L': 5,
+    'MO-BEL-2111-500G': 17,
+    'MO-BEL-2311-75G': 3,
+    'MO-BEL-2921-2911-125G': 7,
+    'MO-BEL-5831-4L-GRIS': 1,
+    'MO-BEL-9111-1PINTA': 4,
+    'MO-BEL-9341-4M-X25CM': 5,
+    'MO-BEL-9381-64M-X25-4CM': 1,
+    'MO-BEL-9382-100M-X10CM': 1,
+    'MO-BEL-9411-100G': 1,
+    'MO-BEL-9611-BARRA-54CM3': 5,
+  },
+  'warehouse-2': { // Transito (11/12/2026)
+    'MO-BEL-1111-1KG': 204,
+    'MO-BEL-1121-1KG': 96,
+    'MO-BEL-1212-450G': 144,
+    'MO-BEL-1221-125G': 60,
+    'MO-BEL-1321-1KG': 48,
+    'MO-BEL-1812-5KG-X4': 4,
+    'MO-BEL-2921-2911-125G': 24,
+    'MO-BEL-4311-1-5KG': 4,
+    'MO-BEL-5111-3-5L-BLANCO': 6,
+    'MO-BEL-5811-4L-GRIS': 4,
+    'MO-BEL-5811-15L': 10,
+    'MO-BEL-9111-1GALON': 20,
+    'MO-BEL-9341-4M-X25CM': 90,
+    'MO-BEL-9411-100G': 12,
+  },
+  'warehouse-3': { // Delicias (11/12/2026)
+    'MO-BEL-1111-1KG': 6,
+    'MO-BEL-1111-2KG': 8,
+    'MO-BEL-1121-1KG': 2,
+    'MO-BEL-1121-3KG': 14,
+    'MO-BEL-1161-5KG': 4,
+    'MO-BEL-1212-450G': 137,
+    'MO-BEL-1221-125G': 7,
+    'MO-BEL-1251-1KG': 5,
+    'MO-BEL-1511-1KG': 9,
+    'MO-BEL-1511-2KG': 13,
+    'MO-BEL-1311-2KG': 44,
+    'MO-BEL-1321-1KG': 9,
+    'MO-BEL-1381-2-5L-BLANCO': 1,
+    'MO-BEL-1984-2-5L': 76,
+    'MO-BEL-1983-3L': 4,
+    'MO-BEL-2111-500G': 2,
+    'MO-BEL-2311-75G': 95,
+    'MO-BEL-2921-2911-125G': 2,
+    'MO-BEL-3211-22KG': 2,
+    'MO-BEL-3412-515G': 4,
+    'MO-BEL-4181-25L': 27,
+    'MO-BEL-4341-1-5KG': 3,
+    'MO-BEL-4521-4KG': 18,
+    'MO-BEL-4911-3KG': 12,
+    'MO-BEL-5122-1L': 7,
+    'MO-BEL-5233-3-2L-TRANS': 1,
+    'MO-BEL-5831-4L-GRIS': 3,
+    'MO-BEL-5812DW-13-5L-AZUL': 1,
+    'MO-BEL-5851-8KG': 4,
+    'MO-BEL-5892-15L-GRIS': 3,
+    'MO-BEL-7311-0-8L': 8,
+    'MO-BEL-8211-500G': 200,
+    'MO-BEL-8411-500L': 8,
+    'MO-BEL-9111-1PINTA': 116,
+    'MO-BEL-9111-1GALON': 16,
+    'MO-BEL-9341-10M-X22-5CM': 10,
+    'MO-BEL-9371-64M-X25-4CM': 1,
+    'MO-BEL-9381-64M-X25-4CM': 6,
+    'MO-BEL-9382-100M-X10CM': 20,
+    'MO-BEL-9411-100G': 7,
+    'MO-BEL-9611-BARRA-54CM3': 40,
+    'MO-BEL-TOURNIQUETE': 13,
+    'MO-BEL-9621-KIT-3D': 14,
+  },
+  'warehouse-4': { // A2 (03/12/26)
+    'MO-BEL-1111-1KG': 179,
+    'MO-BEL-1111-2KG': 42,
+    'MO-BEL-1121-3KG': 18,
+    'MO-BEL-1161-5KG': 34,
+    'MO-BEL-1251-1KG': 23,
+    'MO-BEL-1983-3L': 5,
+    'MO-BEL-2921-2911-125G': 4,
+    'MO-BEL-3911-5L': 8,
+    'MO-BEL-4154-3-25L': 2,
+    'MO-BEL-5111-3-5L-BLANCO': 1,
+    'MO-BEL-5115-0-75L': 5,
+    'MO-BEL-5811-4L-GRIS': 7,
+    'MO-BEL-5811-15L': 13,
+    'MO-BEL-5831-4L-GRIS': 12,
+    'MO-BEL-5815-4L': 2,
+    'MO-BEL-5815-15L': 3,
+    'MO-BEL-5831-16L': 2,
+    'MO-BEL-5831-2L-GRIS': 2,
+    'MO-BEL-5821-4L-GRIS': 6,
+    'MO-BEL-5892-15L-GRIS': 6,
+    'MO-BEL-9341-4M-X25CM': 75,
+    'MO-BEL-9371-64M-X25-4CM': 2,
+    'MO-BEL-9381-64M-X25-4CM': 12,
+    'MO-BEL-9381-64M-X8-4CM': 9,
+    'MO-BEL-9382-100M-X10CM': 10,
+  },
+};
 const scrypt = promisify(crypto.scrypt);
 const hits = new Map();
 
@@ -126,6 +238,18 @@ function initializeCatalog(db) {
         if (product && product.active !== false && Number.isSafeInteger(item.qty) && item.qty > 0) {
           product.stockByWarehouse[WAREHOUSES[0].id] += item.qty;
         }
+      }
+    }
+    for (const product of db.products) syncProductStock(product);
+  }
+  if (previousCatalogVersion < 5) {
+    for (const product of db.products) {
+      product.stockByWarehouse = Object.fromEntries(WAREHOUSES.map(({ id }) => [id, 0]));
+    }
+    for (const [warehouseId, skuCounts] of Object.entries(ACTUAL_INVENTORY_BY_SKU)) {
+      for (const [sku, quantity] of Object.entries(skuCounts)) {
+        const product = db.products.find(candidate => candidate.active !== false && String(candidate.sku || '').toUpperCase() === sku);
+        if (product) product.stockByWarehouse[warehouseId] = quantity;
       }
     }
     for (const product of db.products) syncProductStock(product);
