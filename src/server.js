@@ -801,7 +801,12 @@ function createApp() {
         product.image = image;
       }
     }
-    if (!Object.hasOwn(body, 'price') && !Object.hasOwn(body, 'active') && !Object.hasOwn(body, 'image')) return bad(res, 'No se indicó ningún cambio.');
+    if (Object.hasOwn(body, 'name')) {
+      const name = String(body.name || '').trim();
+      if (name.length < 2 || name.length > 120) return bad(res, 'El nombre debe tener entre 2 y 120 caracteres.');
+      product.name = name;
+    }
+    if (!Object.hasOwn(body, 'price') && !Object.hasOwn(body, 'active') && !Object.hasOwn(body, 'image') && !Object.hasOwn(body, 'name')) return bad(res, 'No se indicó ningún cambio.');
     store.save();
     res.json({ product });
   });

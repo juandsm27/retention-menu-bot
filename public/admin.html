@@ -724,7 +724,8 @@
           <button class="secondary" type="submit">Guardar</button>
         </form>`;
       const hasCustomImage = !String(product.image || '').startsWith('/static/images/lines/');
-      const imageActions = `<button class="secondary" type="button" data-product-action="change-image" data-product-id="${escapeHtml(product.id)}">Cambiar imagen</button>` +
+      const imageActions = `<button class="secondary" type="button" data-product-action="rename" data-product-id="${escapeHtml(product.id)}">Renombrar</button>` +
+        `<button class="secondary" type="button" data-product-action="change-image" data-product-id="${escapeHtml(product.id)}">Cambiar imagen</button>` +
         (hasCustomImage ? `<button class="secondary" type="button" data-product-action="reset-image" data-product-id="${escapeHtml(product.id)}">Restablecer</button>` : '');
       const action = archived
         ? `<button class="secondary" type="button" data-product-action="restore" data-product-id="${escapeHtml(product.id)}">Restaurar</button>`
@@ -1422,6 +1423,35 @@
       const button = event.target.closest('[data-product-action]');
       if (!button) return;
       const action = button.dataset.productAction;
+      if (action === 'rename') {
+        const product = products.find(item => item.id === button.dataset.productId);
+        if (!product) return;
+        const nextName = prompt('Nuevo nombre del producto:', product.name);
+        if (nextName === null) return;
+        const trimmed = nextName.trim();
+        if (trimmed.length < 2 || trimmed.length > 120) {
+          refreshStatus.textContent = 'El nombre debe tener entre 2 y 120 caracteres.';
+          refreshStatus.classList.add('error');
+          return;
+        }
+        if (trimmed === product.name) return;
+        button.disabled = true;
+        try {
+          await responseData(await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: trimmed }),
+          }));
+          productSnapshot = '';
+          await refreshData();
+          refreshStatus.textContent = 'Nombre del producto actualizado.';
+        } catch (error) {
+          refreshStatus.textContent = error.message;
+          refreshStatus.classList.add('error');
+          button.disabled = false;
+        }
+        return;
+      }
       if (action === 'change-image') {
         pendingImageProductId = button.dataset.productId;
         productImageFile.click();
