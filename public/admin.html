@@ -165,8 +165,11 @@
     .product-create-form button { min-height: 44px; }
     .product-actions { display: flex; flex-wrap: wrap; gap: 6px; }
     .product-actions button { min-height: 36px; padding: 6px 11px; font-size: 12px; }
-    .product-info img[data-product-image-trigger] { cursor: pointer; transition: opacity .18s ease, transform .12s ease; }
-    .product-info img[data-product-image-trigger]:hover { opacity: .82; transform: scale(1.03); }
+    .product-info img[data-product-image-trigger] { cursor: pointer; transition: opacity .18s ease, transform .12s ease, box-shadow .18s ease; border: 1px solid var(--line); }
+    .product-info img[data-product-image-trigger]:hover { opacity: .85; transform: scale(1.04); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+    .status-select { width: auto; min-width: 118px; min-height: 36px; margin: 0; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .status-select.is-active { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); background: color-mix(in srgb, var(--ok) 8%, var(--panel)); }
+    .status-select.is-archived { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); background: color-mix(in srgb, var(--danger) 8%, var(--panel)); }
     .archived-product { opacity: .78; }
     .receipt-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
     .table-wrap { overflow-x: auto; }
@@ -723,25 +726,23 @@
           <input id="price-${escapeHtml(product.id)}" name="price" type="number" min="0.01" step="0.01" value="${product.price === null ? '' : product.price}" placeholder="Sin configurar">
           <button class="secondary" type="submit">Guardar</button>
         </form>`;
-      const hasCustomImage = !String(product.image || '').startsWith('/static/images/lines/');
-      const imageActions = `<button class="secondary" type="button" data-product-action="rename" data-product-id="${escapeHtml(product.id)}">Renombrar</button>` +
-        `<button class="secondary" type="button" data-product-action="change-image" data-product-id="${escapeHtml(product.id)}">Cambiar imagen</button>` +
-        (hasCustomImage ? `<button class="secondary" type="button" data-product-action="reset-image" data-product-id="${escapeHtml(product.id)}">Restablecer</button>` : '');
-      const action = archived
-        ? `<button class="secondary" type="button" data-product-action="restore" data-product-id="${escapeHtml(product.id)}">Restaurar</button>`
-        : `<button class="danger" type="button" data-product-action="archive" data-product-id="${escapeHtml(product.id)}">Archivar</button>`;
+      const statusSelect = `<select class="status-select ${archived ? 'is-archived' : 'is-active'}" data-product-status="${escapeHtml(product.id)}" aria-label="Estado de ${escapeHtml(product.sku)}">
+          <option value="active" ${archived ? '' : 'selected'}>Activo</option>
+          <option value="archived" ${archived ? 'selected' : ''}>Archivado</option>
+        </select>`;
+      const renameAction = `<button class="secondary" type="button" data-product-action="rename" data-product-id="${escapeHtml(product.id)}">Renombrar</button>`;
       return `
         <tr class="${archived ? 'archived-product' : ''}">
           <td class="product-cell" data-label="Producto">
             <div class="product-info">
-              <img src="${escapeHtml(product.image)}" alt="" loading="lazy" title="Haz clic para cambiar la imagen" data-product-image-trigger="${escapeHtml(product.id)}">
+              <img src="${escapeHtml(product.image)}" alt="Imagen de ${escapeHtml(product.name)}" loading="lazy" title="Haz clic para cambiar la imagen" data-product-image-trigger="${escapeHtml(product.id)}">
               <div><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.sku)}</small></div>
             </div>
           </td>
           <td data-label="Stock"><strong>Total: ${product.stock}</strong><small class="stock-breakdown">${warehouseBalances}</small></td>
           <td data-label="Precio USD">${priceCell}</td>
-          <td data-label="Estado"><span class="badge ${archived ? 'cancelled' : 'approved'}">${archived ? 'Archivado' : 'Activo'}</span></td>
-          <td data-label="Acciones"><div class="product-actions">${imageActions}${action}</div></td>
+          <td data-label="Estado">${statusSelect}</td>
+          <td data-label="Acciones"><div class="product-actions">${renameAction}</div></td>
         </tr>
       `;
     }
@@ -1413,6 +1414,31 @@
       }
     });
 
+    productsTable.addEventListener('change', async event => {
+      const select = event.target.closest('[data-product-status]');
+      if (!select) return;
+      const productId = select.dataset.productStatus;
+      const archive = select.value === 'archived';
+      if (archive && !confirm('¿Archivar el producto y ocultarlo del catálogo de consultores?')) {
+        select.value = 'active';
+        return;
+      }
+      select.disabled = true;
+      try {
+        await responseData(await fetch(`/api/admin/products/${encodeURIComponent(productId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ active: !archive }),
+        }));
+        await refreshData();
+      } catch (error) {
+        refreshStatus.textContent = error.message;
+        refreshStatus.classList.add('error');
+        select.value = archive ? 'active' : 'archived';
+        select.disabled = false;
+      }
+    });
+
     productsTable.addEventListener('click', async event => {
       const thumb = event.target.closest('[data-product-image-trigger]');
       if (thumb) {
@@ -1420,72 +1446,29 @@
         productImageFile.click();
         return;
       }
-      const button = event.target.closest('[data-product-action]');
+      const button = event.target.closest('[data-product-action="rename"]');
       if (!button) return;
-      const action = button.dataset.productAction;
-      if (action === 'rename') {
-        const product = products.find(item => item.id === button.dataset.productId);
-        if (!product) return;
-        const nextName = prompt('Nuevo nombre del producto:', product.name);
-        if (nextName === null) return;
-        const trimmed = nextName.trim();
-        if (trimmed.length < 2 || trimmed.length > 120) {
-          refreshStatus.textContent = 'El nombre debe tener entre 2 y 120 caracteres.';
-          refreshStatus.classList.add('error');
-          return;
-        }
-        if (trimmed === product.name) return;
-        button.disabled = true;
-        try {
-          await responseData(await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: trimmed }),
-          }));
-          productSnapshot = '';
-          await refreshData();
-          refreshStatus.textContent = 'Nombre del producto actualizado.';
-        } catch (error) {
-          refreshStatus.textContent = error.message;
-          refreshStatus.classList.add('error');
-          button.disabled = false;
-        }
+      const product = products.find(item => item.id === button.dataset.productId);
+      if (!product) return;
+      const nextName = prompt('Nuevo nombre del producto:', product.name);
+      if (nextName === null) return;
+      const trimmed = nextName.trim();
+      if (trimmed.length < 2 || trimmed.length > 120) {
+        refreshStatus.textContent = 'El nombre debe tener entre 2 y 120 caracteres.';
+        refreshStatus.classList.add('error');
         return;
       }
-      if (action === 'change-image') {
-        pendingImageProductId = button.dataset.productId;
-        productImageFile.click();
-        return;
-      }
-      if (action === 'reset-image') {
-        if (!confirm('¿Restablecer la imagen predeterminada de la serie para este producto?')) return;
-        button.disabled = true;
-        try {
-          await responseData(await fetch(`/api/admin/products/${encodeURIComponent(button.dataset.productId)}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ image: null }),
-          }));
-          productSnapshot = '';
-          await refreshData();
-          refreshStatus.textContent = 'Imagen restablecida.';
-        } catch (error) {
-          refreshStatus.textContent = error.message;
-          refreshStatus.classList.add('error');
-          button.disabled = false;
-        }
-        return;
-      }
-      const archive = action === 'archive';
-      if (archive && !confirm('¿Archivar el producto y ocultarlo del catálogo de consultores?')) return;
+      if (trimmed === product.name) return;
       button.disabled = true;
       try {
-        await responseData(await fetch(`/api/admin/products/${encodeURIComponent(button.dataset.productId)}`, {
+        await responseData(await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ active: !archive }),
+          body: JSON.stringify({ name: trimmed }),
         }));
+        productSnapshot = '';
         await refreshData();
+        refreshStatus.textContent = 'Nombre del producto actualizado.';
       } catch (error) {
         refreshStatus.textContent = error.message;
         refreshStatus.classList.add('error');
